@@ -122,14 +122,22 @@ export async function resetPasswordAction(formData: FormData) {
   const supabase = await createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo:` ${process.env.APP_URL}/auth/callback?next=/reset-password`,
+    redirectTo: ${process.env.APP_URL}/auth/callback?next=/reset-password,
   });
 
   if (error) {
-    go('/forgot-password', 'error', 'Reset Email نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔');
+    go(
+      '/forgot-password',
+      'error',
+      'Reset Email نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔'
+    );
   }
 
-  go('/forgot-password', 'message', 'اگر یہ اکاؤنٹ موجود ہے تو Password Reset کا لنک آپ کی ای میل پر بھیج دیا گیا ہے۔');
+  go(
+    '/forgot-password',
+    'message',
+    'اگر یہ اکاؤنٹ موجود ہے تو Password Reset کا لنک آپ کی ای میل پر بھیج دیا گیا ہے۔'
+  );
 }
 
 export async function updatePasswordAction(formData: FormData) {
