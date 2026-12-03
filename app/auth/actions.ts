@@ -121,9 +121,9 @@ export async function resetPasswordAction(formData: FormData) {
 
   const supabase = await createClient();
 
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: ${process.env.APP_URL}/auth/callback?next=/reset-password,
-  });
+ const { error } = await supabase.auth.resetPasswordForEmail(email, {
+  redirectTo: `$DIL0/auth/callback?next=/reset-password`,
+}); 
 
   if (error) {
     go(
