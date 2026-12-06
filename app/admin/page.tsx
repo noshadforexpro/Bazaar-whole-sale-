@@ -31,7 +31,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>دستاویزات کی اصل جانچ مکمل ہونے کے بعد ہی منظوری دیں۔ دستاویزات نجی Storage میں محفوظ ہیں؛ ہر فائل کا لنک صرف 60 سیکنڈ کے لیے بنایا جاتا ہے۔ اصل CNIC/کاروباری تفصیلات خود چیک کرکے فیصلہ کریں۔</p>
       {message && <p role="status" style={{ background: '#eaf5ed', padding: 12, borderRadius: 8 }}>{message}</p>}
       {error && <p role="alert" style={{ background: '#fff0ed', padding: 12, borderRadius: 8 }}>{error}</p>}
-      {listError && <p role="alert">سیلرز لوڈ نہیں ہوسکے۔ Supabase کنفیگریشن چیک کریں۔</p>}
+     {listError && (
+  <p role="alert" style={{ color: 'red', background: '#fff0ed', padding: 12 }}>
+    اصل Supabase Error: {listError.message}
+  </p>
+)} 
       {!sellers?.length && <p>اس وقت کوئی زیرِ التوا سیلر درخواست نہیں۔</p>}
       <div style={{ display: 'grid', gap: 14 }}>
         {sellers?.map((seller) => <article key={seller.user_id} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 16 }}>
