@@ -8,8 +8,8 @@ function field(formData: FormData, key: string) {
   return String(formData.get(key) ?? '').trim();
 }
 
-function go(path: string, key: 'error' | 'message', text: string): never {
-  redirect(${path}?${key}=${encodeURIComponent(text)});
+function go(`path: string, key: 'error' | 'message', text: string): never {
+  redirect(${path}?${key}=${encodeURIComponent(text)}`);
 }
 
 function validGpsPair(latitude: string, longitude: string) {
