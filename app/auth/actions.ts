@@ -13,7 +13,7 @@ function go(
   key: 'error' | 'message',
   text: string
 ): never {
-  redirect(${path}?${key}=${encodeURIComponent(text)});
+  redirect(`${path}?${key}=${encodeURIComponent(text)}`);
 }
 
 function validGpsPair(latitude: string, longitude: string): boolean {
