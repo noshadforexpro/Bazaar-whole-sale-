@@ -21,7 +21,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     : null;
   const docs = docsResult?.data ?? [];
   const docsWithLinks = await Promise.all((docs ?? []).map(async (doc) => {
-    const { data } = await admin.storage.from('seller-verification').createSignedUrl(doc.storage_path, 60);
+    const { data } = await admin.storage.from('seller-verification').createSignedUrl(doc.storage_path, 1800);
     return { ...doc, signedUrl: data?.signedUrl ?? null };
   }));
   const documentLabels: Record<string, string> = { identity: 'شناختی دستاویز', business_registration: 'کاروباری رجسٹریشن', shop_photo: 'دکان / گودام کی تصویر', address_proof: 'پتے کا ثبوت', other: 'دیگر' };
