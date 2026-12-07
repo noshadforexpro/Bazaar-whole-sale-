@@ -8,17 +8,15 @@ function field(formData: FormData, key: string) {
   return String(formData.get(key) ?? '').trim();
 }
 
-function go(path: string, key: 'error' | 'message', text: string): never {
- redirect(`${path}?${key}=${encodeURIComponent(text)}`);
+function go(
+  path: string,
+  key: 'error' | 'message',
+  text: string
+): never {
+  redirect(${path}?${key}=${encodeURIComponent(text)});
 }
 
-function validGpsPair(latitude: string, longitude: string) {
-  if (!latitude || !longitude) return false;
-  const lat = Number(latitude);
-  const lng = Number(longitude);
-  return Number.isFinite(lat) && Number.isFinite(lng) &&
-    lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
-}
+function validGpsPair(latitude: string, longitude: string): boolean {
   if (!latitude || !longitude) return false;
 
   const lat = Number(latitude);
@@ -37,7 +35,11 @@ function validGpsPair(latitude: string, longitude: string) {
 function validAccuracy(value: string) {
   if (!value) return '';
   const number = Number(value);
-  if (!Number.isFinite(number) || number < 0 || number > 100000) return '';
+
+  if (!Number.isFinite(number) || number < 0 || number > 100000) {
+    return '';
+  }
+
   return String(number);
 }
 
@@ -54,26 +56,57 @@ export async function signUpAction(formData: FormData) {
 
   const registrationLatitude = field(formData, 'registration_latitude');
   const registrationLongitude = field(formData, 'registration_longitude');
-  const registrationAccuracy = validAccuracy(field(formData, 'registration_accuracy_m'));
+  const registrationAccuracy = validAccuracy(
+    field(formData, 'registration_accuracy_m')
+  );
 
   const businessLatitude = field(formData, 'business_latitude');
   const businessLongitude = field(formData, 'business_longitude');
-  const businessAccuracy = validAccuracy(field(formData, 'business_accuracy_m'));
+  const businessAccuracy = validAccuracy(
+    field(formData, 'business_accuracy_m')
+  );
 
-  if (!fullName || !email || password.length < 8 || !['buyer', 'seller'].includes(role)) {
-    go('/signup', 'error', 'براہ کرم تمام لازمی معلومات درست درج کریں؛ پاس ورڈ کم از کم 8 حروف کا ہو۔');
+  if (
+    !fullName ||
+    !email ||
+    password.length < 8 ||
+    !['buyer', 'seller'].includes(role)
+  ) {
+    go(
+      '/signup',
+      'error',
+      'براہ کرم تمام لازمی معلومات درست درج کریں؛ پاس ورڈ کم از کم 8 حروف کا ہو۔'
+    );
   }
 
   if (role === 'seller' && (!businessName || !city || !address)) {
-    go('/signup', 'error', 'سیلر کے لیے کاروباری نام، شہر اور مکمل پتہ ضروری ہے۔');
+    go(
+      '/signup',
+      'error',
+      'سیلر کے لیے کاروباری نام، شہر اور مکمل پتہ ضروری ہے۔'
+    );
   }
 
-  if (role === 'seller' && !validGpsPair(registrationLatitude, registrationLongitude)) {
-    go('/signup', 'error', 'سیلر کی رجسٹریشن لوکیشن حاصل کریں، پھر دوبارہ اکاؤنٹ بنائیں۔');
+  if (
+    role === 'seller' &&
+    !validGpsPair(registrationLatitude, registrationLongitude)
+  ) {
+    go(
+      '/signup',
+      'error',
+      'سیلر کی رجسٹریشن لوکیشن حاصل کریں، پھر دوبارہ اکاؤنٹ بنائیں۔'
+    );
   }
 
-  if (role === 'seller' && !validGpsPair(businessLatitude, businessLongitude)) {
-    go('/signup', 'error', 'دکان یا گودام پر موجود ہو کر اس کی GPS لوکیشن حاصل کریں۔');
+  if (
+    role === 'seller' &&
+    !validGpsPair(businessLatitude, businessLongitude)
+  ) {
+    go(
+      '/signup',
+      'error',
+      'دکان یا گودام پر موجود ہو کر اس کی GPS لوکیشن حاصل کریں۔'
+    );
   }
 
   const supabase = await createClient();
@@ -82,7 +115,7 @@ export async function signUpAction(formData: FormData) {
     email,
     password,
     options: {
-      emailRedirectTo: ${process.env.APP_URL ?? 'http://localhost:3000'}/auth/callback?next=/dashboard,
+      emailRedirectTo: ${process.env.APP_URL ?? 'https://bazaar-whole-sale.vercel.app'}/auth/callback?next=/dashboard,
       data: {
         full_name: fullName,
         phone: phone || null,
@@ -92,20 +125,30 @@ export async function signUpAction(formData: FormData) {
         business_type: businessType,
         address,
 
-        registration_latitude: role === 'seller' ? registrationLatitude : null,
-        registration_longitude: role === 'seller' ? registrationLongitude : null,
-        registration_accuracy_m: role === 'seller' ? registrationAccuracy : null,
+        registration_latitude:
+          role === 'seller' ? registrationLatitude : null,
+        registration_longitude:
+          role === 'seller' ? registrationLongitude : null,
+        registration_accuracy_m:
+          role === 'seller' ? registrationAccuracy : null,
 
-        business_latitude: role === 'seller' ? businessLatitude : null,
-        business_longitude: role === 'seller' ? businessLongitude : null,
-        business_accuracy_m: role === 'seller' ? businessAccuracy : null,
+        business_latitude:
+          role === 'seller' ? businessLatitude : null,
+        business_longitude:
+          role === 'seller' ? businessLongitude : null,
+        business_accuracy_m:
+          role === 'seller' ? businessAccuracy : null,
       },
     },
   });
 
   if (error) go('/signup', 'error', error.message);
 
-  go('/login', 'message', 'اکاؤنٹ کی تصدیق کے لیے اپنی ای میل چیک کریں۔');
+  go(
+    '/login',
+    'message',
+    'اکاؤنٹ کی تصدیق کے لیے اپنی ای میل چیک کریں۔'
+  );
 }
 
 export async function signInAction(formData: FormData) {
@@ -113,15 +156,22 @@ export async function signInAction(formData: FormData) {
   const password = String(formData.get('password') ?? '');
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
 
-  if (error) go('/login', 'error', 'ای میل یا پاس ورڈ درست نہیں۔');
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (error) {
+    go('/login', 'error', 'ای میل یا پاس ورڈ درست نہیں۔');
+  }
 
   redirect('/dashboard');
 }
 
 export async function signOutAction() {
   const supabase = await createClient();
+
   await supabase.auth.signOut();
 
   go('/login', 'message', 'آپ کامیابی سے لاگ آؤٹ ہوگئے۔');
@@ -132,12 +182,18 @@ export async function reviewSellerAction(formData: FormData) {
   const decision = field(formData, 'decision');
   const note = field(formData, 'note');
 
-  if (!sellerId || !['verified', 'rejected', 'under_review', 'suspended'].includes(decision)) {
+  if (
+    !sellerId ||
+    !['verified', 'rejected', 'under_review', 'suspended'].includes(decision)
+  ) {
     go('/admin', 'error', 'درخواست درست نہیں۔');
   }
 
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) redirect('/login');
 
@@ -157,12 +213,15 @@ export async function reviewSellerAction(formData: FormData) {
     .from('seller_profiles')
     .update({
       verification_status: decision,
-      verified_at: decision === 'verified' ? new Date().toISOString() : null,
+      verified_at:
+        decision === 'verified' ? new Date().toISOString() : null,
       verified_by: user.id,
     })
     .eq('user_id', sellerId);
 
-  if (error) go('/admin', 'error', 'اسٹیٹس اپ ڈیٹ نہیں ہوسکا۔');
+  if (error) {
+    go('/admin', 'error', 'اسٹیٹس اپ ڈیٹ نہیں ہوسکا۔');
+  }
 
   await admin
     .from('verification_documents')
@@ -185,7 +244,9 @@ export async function reviewSellerAction(formData: FormData) {
   go('/admin', 'message', 'سیلر کی درخواست اپ ڈیٹ ہوگئی۔');
 }
 
-export async function uploadVerificationDocumentAction(formData: FormData) {
+export async function uploadVerificationDocumentAction(
+  formData: FormData
+) {
   const documentType = field(formData, 'document_type');
   const file = formData.get('document');
 
@@ -194,18 +255,29 @@ export async function uploadVerificationDocumentAction(formData: FormData) {
     !(file instanceof File) ||
     file.size === 0
   ) {
-    go('/seller/documents', 'error', 'دستاویز کی قسم اور فائل منتخب کریں۔');
+    go(
+      '/seller/documents',
+      'error',
+      'دستاویز کی قسم اور فائل منتخب کریں۔'
+    );
   }
 
   if (
     file.size > 5 * 1024 * 1024 ||
     !['image/jpeg', 'image/png', 'application/pdf'].includes(file.type)
   ) {
-    go('/seller/documents', 'error', 'صرف JPG، PNG یا PDF فائل، زیادہ سے زیادہ 5MB، اپ لوڈ کریں۔');
+    go(
+      '/seller/documents',
+      'error',
+      'صرف JPG، PNG یا PDF فائل، زیادہ سے زیادہ 5MB، اپ لوڈ کریں۔'
+    );
   }
 
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) redirect('/login');
 
@@ -219,15 +291,24 @@ export async function uploadVerificationDocumentAction(formData: FormData) {
     go('/dashboard', 'error', 'یہ سہولت صرف سیلر کے لیے ہے۔');
   }
 
-  const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '').slice(-90) || 'document';
+  const safeName =
+    file.name.replace(/[^a-zA-Z0-9.-]/g, '').slice(-90) || 'document';
+
   const path = ${user.id}/${Date.now()}-${safeName};
 
   const { error: uploadError } = await supabase.storage
     .from('seller-verification')
-    .upload(path, file, { contentType: file.type, upsert: false });
+    .upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    });
 
   if (uploadError) {
-    go('/seller/documents', 'error', 'فائل اپ لوڈ نہیں ہوسکی۔ دوبارہ کوشش کریں۔');
+    go(
+      '/seller/documents',
+      'error',
+      'فائل اپ لوڈ نہیں ہوسکی۔ دوبارہ کوشش کریں۔'
+    );
   }
 
   const { error: recordError } = await supabase
@@ -239,11 +320,22 @@ export async function uploadVerificationDocumentAction(formData: FormData) {
     });
 
   if (recordError) {
-    await supabase.storage.from('seller-verification').remove([path]);
-    go('/seller/documents', 'error', 'دستاویز کا ریکارڈ محفوظ نہیں ہوسکا۔');
+    await supabase.storage
+      .from('seller-verification')
+      .remove([path]);
+
+    go(
+      '/seller/documents',
+      'error',
+      'دستاویز کا ریکارڈ محفوظ نہیں ہوسکا۔'
+    );
   }
 
-  go('/seller/documents', 'message', 'دستاویز محفوظ ہوگئی؛ ایڈمن جائزہ لے گا۔');
+  go(
+    '/seller/documents',
+    'message',
+    'دستاویز محفوظ ہوگئی؛ ایڈمن جائزہ لے گا۔'
+  );
 }
 
 export async function resetPasswordAction(formData: FormData) {
@@ -256,11 +348,16 @@ export async function resetPasswordAction(formData: FormData) {
   const supabase = await createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: 'https://bazaar-whole-sale.vercel.app/auth/callback?next=/reset-password',
+    redirectTo:
+      'https://bazaar-whole-sale.vercel.app/auth/callback?next=/reset-password',
   });
 
   if (error) {
-    go('/forgot-password', 'error', 'Reset Email نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔');
+    go(
+      '/forgot-password',
+      'error',
+      'Reset Email نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔'
+    );
   }
 
   go(
@@ -272,31 +369,56 @@ export async function resetPasswordAction(formData: FormData) {
 
 export async function updatePasswordAction(formData: FormData) {
   const password = String(formData.get('password') ?? '');
-  const confirmPassword = String(formData.get('confirm_password') ?? '');
+  const confirmPassword = String(
+    formData.get('confirm_password') ?? ''
+  );
 
   if (password.length < 8) {
-    go('/reset-password', 'error', 'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔');
+    go(
+      '/reset-password',
+      'error',
+      'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔'
+    );
   }
 
   if (password !== confirmPassword) {
-    go('/reset-password', 'error', 'دونوں پاس ورڈ ایک جیسے نہیں ہیں۔');
+    go(
+      '/reset-password',
+      'error',
+      'دونوں پاس ورڈ ایک جیسے نہیں ہیں۔'
+    );
   }
 
   const supabase = await createClient();
 
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
 
   if (userError || !user) {
-    go('/login', 'error', 'Reset Link ختم ہو گیا ہے۔ نیا لنک حاصل کریں۔');
+    go(
+      '/login',
+      'error',
+      'Reset Link ختم ہو گیا ہے۔ نیا لنک حاصل کریں۔'
+    );
   }
 
   const { error } = await supabase.auth.updateUser({ password });
 
   if (error) {
-    go('/reset-password', 'error', 'نیا پاس ورڈ محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');
+    go(
+      '/reset-password',
+      'error',
+      'نیا پاس ورڈ محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔'
+    );
   }
 
   await supabase.auth.signOut();
 
-  go('/login', 'message', 'آپ کا پاس ورڈ کامیابی سے تبدیل ہوگیا۔ اب نئے پاس ورڈ سے لاگ اِن کریں۔');
+  go(
+    '/login',
+    'message',
+    'آپ کا پاس ورڈ کامیابی سے تبدیل ہوگیا۔ اب نئے پاس ورڈ سے لاگ اِن کریں۔'
+  );
 }
