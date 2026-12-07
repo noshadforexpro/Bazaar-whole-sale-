@@ -294,7 +294,7 @@ export async function uploadVerificationDocumentAction(
   const safeName =
     file.name.replace(/[^a-zA-Z0-9.-]/g, '').slice(-90) || 'document';
 
-  const path = ${user.id}/${Date.now()}-${safeName};
+  const path = `${user.id}/${Date.now()}-${safeName}`;
 
   const { error: uploadError } = await supabase.storage
     .from('seller-verification')
