@@ -28,7 +28,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return <main className="wrap" style={{ padding: '35px 0 70px' }}>
     <section style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 18, padding: 24 }}>
       <span className="eyebrow">صرف مجاز ایڈمن</span><h1 style={{ fontSize: 28 }}>سیلر ویریفکیشن پینل</h1>
-      <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>دستاویزات کی اصل جانچ مکمل ہونے کے بعد ہی منظوری دیں۔ دستاویزات نجی Storage میں محفوظ ہیں؛ ہر فائل کا لنک صرف 60 سیکنڈ کے لیے بنایا جاتا ہے۔ اصل CNIC/کاروباری تفصیلات خود چیک کرکے فیصلہ کریں۔</p>
+      <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>دستاویزات کی اصل جانچ مکمل ہونے کے بعد ہی منظوری دیں۔ دستاویزات نجی Storage میں محفوظ ہیں؛ ہر فائل کا لنک صرف 1800 سیکنڈ کے لیے بنایا جاتا ہے۔ اصل CNIC/کاروباری تفصیلات خود چیک کرکے فیصلہ کریں۔</p>
       {message && <p role="status" style={{ background: '#eaf5ed', padding: 12, borderRadius: 8 }}>{message}</p>}
       {error && <p role="alert" style={{ background: '#fff0ed', padding: 12, borderRadius: 8 }}>{error}</p>}
      {listError && (
