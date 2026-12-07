@@ -8,11 +8,17 @@ function field(formData: FormData, key: string) {
   return String(formData.get(key) ?? '').trim();
 }
 
-function go(`path: string, key: 'error' | 'message', text: string): never {
-  redirect(${path}?${key}=${encodeURIComponent(text)}`);
+function go(path: string, key: 'error' | 'message', text: string): never {
+  redirect(${path}?${key}=${encodeURIComponent(text)});
 }
 
 function validGpsPair(latitude: string, longitude: string) {
+  if (!latitude || !longitude) return false;
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  return Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
   if (!latitude || !longitude) return false;
 
   const lat = Number(latitude);
