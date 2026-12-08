@@ -272,7 +272,7 @@ export async function reviewSellerAction(formData: FormData) {
 
   await admin.from('audit_logs').insert({
     actor_id: user.id,
-    action: seller_${decision},
+    action: `seller_${decision}`,
     entity_type: 'seller_profile',
     entity_id: sellerId,
     details: { note },
