@@ -13,7 +13,7 @@ function go(
   key: 'error' | 'message',
   text: string
 ): never {
-  redirect(`${path}?${key}=${encodeURIComponent(text)}`);
+  redirect(${path}?${key}=${encodeURIComponent(text)});
 }
 
 function validGpsPair(latitude: string, longitude: string): boolean {
@@ -66,6 +66,9 @@ export async function signUpAction(formData: FormData) {
     field(formData, 'business_accuracy_m')
   );
 
+  const pinLatitude = field(formData, 'business_pin_latitude');
+  const pinLongitude = field(formData, 'business_pin_longitude');
+
   if (
     !fullName ||
     !email ||
@@ -109,13 +112,24 @@ export async function signUpAction(formData: FormData) {
     );
   }
 
+  if (
+    role === 'seller' &&
+    !validGpsPair(pinLatitude, pinLongitude)
+  ) {
+    go(
+      '/signup',
+      'error',
+      'نقشے پر اپنی دکان یا گودام کا پن منتخب کریں۔'
+    );
+  }
+
   const supabase = await createClient();
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: `${process.env.APP_URL ?? 'https://bazaar-whole-sale.vercel.app'}/auth/callback?next=/dashboard`,
+      emailRedirectTo: ${process.env.APP_URL ?? 'https://bazaar-whole-sale.vercel.app'}/auth/callback?next=/dashboard,
       data: {
         full_name: fullName,
         phone: phone || null,
@@ -143,6 +157,29 @@ export async function signUpAction(formData: FormData) {
   });
 
   if (error) go('/signup', 'error', error.message);
+
+  if (role === 'seller' && data.user) {
+    const admin = createAdminClient();
+
+    const { error: locationError } = await admin
+      .from('seller_locations')
+      .upsert(
+        {
+          seller_id: data.user.id,
+          business_pin_latitude: Number(pinLatitude),
+          business_pin_longitude: Number(pinLongitude),
+        },
+        { onConflict: 'seller_id' }
+      );
+
+    if (locationError) {
+      go(
+        '/login',
+        'message',
+        'اکاؤنٹ بن گیا ہے، لیکن نقشے کا پن محفوظ نہیں ہوسکا۔ براہ کرم ایڈمن سے رابطہ کریں۔'
+      );
+    }
+  }
 
   go(
     '/login',
@@ -235,7 +272,7 @@ export async function reviewSellerAction(formData: FormData) {
 
   await admin.from('audit_logs').insert({
     actor_id: user.id,
-    action: `seller_${decision}`,
+    action: seller_${decision},
     entity_type: 'seller_profile',
     entity_id: sellerId,
     details: { note },
@@ -294,7 +331,7 @@ export async function uploadVerificationDocumentAction(
   const safeName =
     file.name.replace(/[^a-zA-Z0-9.-]/g, '').slice(-90) || 'document';
 
-  const path = `${user.id}/${Date.now()}-${safeName}`;
+  const path = ${user.id}/${Date.now()}-${safeName};
 
   const { error: uploadError } = await supabase.storage
     .from('seller-verification')
