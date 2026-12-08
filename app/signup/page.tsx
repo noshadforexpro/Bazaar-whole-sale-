@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signUpAction } from '@/app/auth/actions';
 
@@ -10,13 +10,124 @@ type LocationData = {
   accuracy: number;
 };
 
+function BusinessMap({
+  selected,
+  onSelect,
+}: {
+  selected: { latitude: number; longitude: number } | null;
+  onSelect: (location: { latitude: number; longitude: number }) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);
+  const leafletRef = useRef<any>(null);
+  const markerRef = useRef<any>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initializeMap() {
+      const L = await import('leaflet');
+
+      if (cancelled || !containerRef.current) return;
+
+      leafletRef.current = L;
+
+      const map = L.map(containerRef.current).setView(
+        [30.3753, 69.3451],
+        5
+      );
+
+      mapRef.current = map;
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19,
+      }).addTo(map);
+
+      map.on('click', (event: any) => {
+        onSelect({
+          latitude: event.latlng.lat,
+          longitude: event.latlng.lng,
+        });
+      });
+
+      setReady(true);
+    }
+
+    initializeMap();
+
+    return () => {
+      cancelled = true;
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !selected || !mapRef.current || !leafletRef.current) {
+      return;
+    }
+
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    const position = [selected.latitude, selected.longitude];
+
+    if (!markerRef.current) {
+      const icon = L.divIcon({
+        className: '',
+        html: '<div style="width:24px;height:24px;background:#dc2626;border:3px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px #555"></div>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 24],
+      });
+
+      markerRef.current = L.marker(position, {
+        draggable: true,
+        icon,
+      }).addTo(map);
+
+      markerRef.current.on('dragend', () => {
+        const point = markerRef.current.getLatLng();
+        onSelect({
+          latitude: point.lat,
+          longitude: point.lng,
+        });
+      });
+    } else {
+      markerRef.current.setLatLng(position);
+    }
+
+    map.setView(position, Math.max(map.getZoom(), 16));
+  }, [selected, ready, onSelect]);
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        width: '100%',
+        height: 350,
+        borderRadius: 10,
+        border: '1px solid var(--line)',
+        zIndex: 1,
+      }}
+    />
+  );
+}
+
 export default function SignupPage() {
   const [error, setError] = useState('');
   const [registrationLocation, setRegistrationLocation] = useState<LocationData | null>(null);
   const [businessLocation, setBusinessLocation] = useState<LocationData | null>(null);
+  const [businessPin, setBusinessPin] = useState<{ latitude: number; longitude: number } | null>(null);
   const [registrationStatus, setRegistrationStatus] = useState('');
   const [businessStatus, setBusinessStatus] = useState('');
   const [loadingLocation, setLoadingLocation] = useState('');
+
+  const selectBusinessPin = (location: { latitude: number; longitude: number }) => {
+    setBusinessPin(location);
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -45,7 +156,11 @@ export default function SignupPage() {
         setRegistrationStatus('رجسٹریشن کی لوکیشن کامیابی سے حاصل ہوگئی۔');
       } else {
         setBusinessLocation(location);
-        setBusinessStatus('دکان / گودام کی لوکیشن کامیابی سے حاصل ہوگئی۔');
+        setBusinessPin({
+          latitude: location.latitude,
+          longitude: location.longitude,
+        });
+        setBusinessStatus('دکان / گودام کی GPS لوکیشن حاصل ہوگئی۔ نقشے پر پن بھی لگ گیا ہے؛ ضرورت ہو تو اسے درست کرلیں۔');
       }
 
       setLoadingLocation('');
@@ -182,8 +297,7 @@ export default function SignupPage() {
             </legend>
 
             <p style={{ color: 'var(--muted)', lineHeight: 1.8, margin: 0 }}>
-              دھوکہ دہی سے بچاؤ اور کاروباری تصدیق کے لیے دونوں مقامات محفوظ کیے جائیں گے۔
-              آپ کی GPS لوکیشن عوامی کیٹلاگ میں نہیں دکھائی جائے گی۔
+              دھوکہ دہی سے بچاؤ اور کاروباری تصدیق کے لیے دونوں مقامات محفوظ کیے جائیں گے۔ آپ کی GPS لوکیشن عوامی کیٹلاگ میں نہیں دکھائی جائے گی۔
             </p>
 
             <input type="hidden" name="registration_latitude" value={registrationLocation?.latitude ?? ''} />
@@ -193,6 +307,9 @@ export default function SignupPage() {
             <input type="hidden" name="business_latitude" value={businessLocation?.latitude ?? ''} />
             <input type="hidden" name="business_longitude" value={businessLocation?.longitude ?? ''} />
             <input type="hidden" name="business_accuracy_m" value={businessLocation?.accuracy ?? ''} />
+
+            <input type="hidden" name="business_pin_latitude" value={businessPin?.latitude ?? ''} />
+            <input type="hidden" name="business_pin_longitude" value={businessPin?.longitude ?? ''} />
 
             <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: 12 }}>
               <b>1۔ رجسٹریشن کے وقت آپ کی موجودہ لوکیشن</b>
@@ -232,8 +349,31 @@ export default function SignupPage() {
               )}
             </div>
 
+            <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: 12 }}>
+              <b>3۔ نقشے پر دکان یا گودام کا صحیح مقام منتخب کریں</b>
+              <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.8 }}>
+                نقشے پر دکان کی جگہ کلک کریں۔ سرخ پن کو انگلی یا ماؤس سے گھسیٹ کر بھی درست مقام پر رکھ سکتے ہیں۔
+              </p>
+
+              <BusinessMap selected={businessPin} onSelect={selectBusinessPin} />
+
+              {businessPin ? (
+                <p role="status" style={{ color: 'green', fontSize: 13 }}>
+                  نقشے کا پن منتخب ہوگیا ہے۔
+                  <br />
+                  Latitude: {businessPin.latitude.toFixed(6)}
+                  <br />
+                  Longitude: {businessPin.longitude.toFixed(6)}
+                </p>
+              ) : (
+                <p style={{ color: '#b42318', fontSize: 13 }}>
+                  ابھی نقشے پر دکان کا پن منتخب نہیں کیا گیا۔
+                </p>
+              )}
+            </div>
+
             <p style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.8 }}>
-              نوٹ: GPS کی اجازت دینا ضروری ہے۔ اگر آپ دکان پر موجود نہیں تو پہلے دکان پر جا کر اس کی لوکیشن حاصل کریں۔
+              نوٹ: GPS کی اجازت دینا ضروری ہے۔ نقشے کا پن دکان کی جگہ کی نشاندہی کے لیے ہے؛ ایڈمن دیگر دستاویزات اور شواہد بھی چیک کرے گا۔
             </p>
           </fieldset>
 
