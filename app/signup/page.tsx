@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { signUpAction } from '@/app/auth/actions';
 
@@ -10,18 +10,28 @@ type LocationData = {
   accuracy: number;
 };
 
+type PinLocation = {
+  latitude: number;
+  longitude: number;
+};
+
 function BusinessMap({
   selected,
   onSelect,
 }: {
-  selected: { latitude: number; longitude: number } | null;
-  onSelect: (location: { latitude: number; longitude: number }) => void;
+  selected: PinLocation | null;
+  onSelect: (location: PinLocation) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const leafletRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
+  const onSelectRef = useRef(onSelect);
   const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,35 +43,48 @@ function BusinessMap({
 
       leafletRef.current = L;
 
-      const map = L.map(containerRef.current).setView(
-        [30.3753, 69.3451],
-        5
-      );
+      const map = L.map(containerRef.current, {
+        zoomControl: true,
+        scrollWheelZoom: true,
+        maxZoom: 19,
+      }).setView([30.3753, 69.3451], 5);
 
       mapRef.current = map;
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
-      }).addTo(map);
+      L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19,
+          maxNativeZoom: 19,
+        }
+      ).addTo(map);
 
       map.on('click', (event: any) => {
-        onSelect({
+        onSelectRef.current({
           latitude: event.latlng.lat,
           longitude: event.latlng.lng,
         });
       });
 
       setReady(true);
+
+      setTimeout(() => {
+        if (!cancelled) {
+          map.invalidateSize();
+        }
+      }, 300);
     }
 
     initializeMap();
 
     return () => {
       cancelled = true;
+
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
+        markerRef.current = null;
       }
     };
   }, []);
@@ -73,12 +96,26 @@ function BusinessMap({
 
     const L = leafletRef.current;
     const map = mapRef.current;
-    const position = [selected.latitude, selected.longitude];
+
+    const position: [number, number] = [
+      selected.latitude,
+      selected.longitude,
+    ];
 
     if (!markerRef.current) {
       const icon = L.divIcon({
         className: '',
-        html: '<div style="width:24px;height:24px;background:#dc2626;border:3px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px #555"></div>',
+        html: `
+          <div style="
+            width:24px;
+            height:24px;
+            background:#dc2626;
+            border:3px solid white;
+            border-radius:50% 50% 50% 0;
+            transform:rotate(-45deg);
+            box-shadow:0 2px 6px #555;
+          "></div>
+        `,
         iconSize: [24, 24],
         iconAnchor: [12, 24],
       });
@@ -90,7 +127,8 @@ function BusinessMap({
 
       markerRef.current.on('dragend', () => {
         const point = markerRef.current.getLatLng();
-        onSelect({
+
+        onSelectRef.current({
           latitude: point.lat,
           longitude: point.lng,
         });
@@ -99,18 +137,28 @@ function BusinessMap({
       markerRef.current.setLatLng(position);
     }
 
-    map.setView(position, Math.max(map.getZoom(), 16));
-  }, [selected, ready, onSelect]);
+    // GPS ملتے ہی نقشہ گلی اور محلے تک زوم کرے گا
+    map.flyTo(position, 18, {
+      animate: true,
+      duration: 1.2,
+    });
+
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 300);
+
+  }, [selected, ready]);
 
   return (
     <div
       ref={containerRef}
       style={{
         width: '100%',
-        height: 350,
+        height: 400,
         borderRadius: 10,
         border: '1px solid var(--line)',
         zIndex: 1,
+        background: '#e5e7eb',
       }}
     />
   );
@@ -118,16 +166,23 @@ function BusinessMap({
 
 export default function SignupPage() {
   const [error, setError] = useState('');
-  const [registrationLocation, setRegistrationLocation] = useState<LocationData | null>(null);
-  const [businessLocation, setBusinessLocation] = useState<LocationData | null>(null);
-  const [businessPin, setBusinessPin] = useState<{ latitude: number; longitude: number } | null>(null);
+
+  const [registrationLocation, setRegistrationLocation] =
+    useState<LocationData | null>(null);
+
+  const [businessLocation, setBusinessLocation] =
+    useState<LocationData | null>(null);
+
+  const [businessPin, setBusinessPin] =
+    useState<PinLocation | null>(null);
+
   const [registrationStatus, setRegistrationStatus] = useState('');
   const [businessStatus, setBusinessStatus] = useState('');
   const [loadingLocation, setLoadingLocation] = useState('');
 
-  const selectBusinessPin = (location: { latitude: number; longitude: number }) => {
+  const selectBusinessPin = useCallback((location: PinLocation) => {
     setBusinessPin(location);
-  };
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -137,15 +192,17 @@ export default function SignupPage() {
   function captureLocation(type: 'registration' | 'business') {
     if (!navigator.geolocation) {
       const msg = 'آپ کے براؤزر میں GPS کی سہولت دستیاب نہیں۔';
+
       if (type === 'registration') setRegistrationStatus(msg);
       else setBusinessStatus(msg);
+
       return;
     }
 
     setLoadingLocation(type);
 
     const success = (position: GeolocationPosition) => {
-      const location = {
+      const location: LocationData = {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
         accuracy: position.coords.accuracy,
@@ -153,14 +210,21 @@ export default function SignupPage() {
 
       if (type === 'registration') {
         setRegistrationLocation(location);
-        setRegistrationStatus('رجسٹریشن کی لوکیشن کامیابی سے حاصل ہوگئی۔');
+
+        setRegistrationStatus(
+          'رجسٹریشن کی لوکیشن کامیابی سے حاصل ہوگئی۔'
+        );
       } else {
         setBusinessLocation(location);
+
         setBusinessPin({
           latitude: location.latitude,
           longitude: location.longitude,
         });
-        setBusinessStatus('دکان / گودام کی GPS لوکیشن حاصل ہوگئی۔ نقشے پر پن بھی لگ گیا ہے؛ ضرورت ہو تو اسے درست کرلیں۔');
+
+        setBusinessStatus(
+          'دکان کی GPS لوکیشن حاصل ہوگئی۔ نقشہ خود آپ کی دکان پر زوم ہوگیا ہے۔ ضرورت ہو تو سرخ پن درست کرلیں۔'
+        );
       }
 
       setLoadingLocation('');
@@ -183,38 +247,56 @@ export default function SignupPage() {
       setLoadingLocation('');
     };
 
-    navigator.geolocation.getCurrentPosition(success, failure, {
-      enableHighAccuracy: true,
-      timeout: 30000,
-      maximumAge: 0,
-    });
+    navigator.geolocation.getCurrentPosition(
+      success,
+      failure,
+      {
+        enableHighAccuracy: true,
+        timeout: 30000,
+        maximumAge: 0,
+      }
+    );
   }
 
   return (
-    <main className="wrap" style={{ maxWidth: 680, padding: '34px 0 60px' }}>
-      <Link href="/" className="textbutton">← ہوم پیج</Link>
+    <main
+      className="wrap"
+      style={{ maxWidth: 680, padding: '34px 0 60px' }}
+    >
+      <Link href="/" className="textbutton">
+        ← ہوم پیج
+      </Link>
 
-      <section style={{
-        background: '#fff',
-        border: '1px solid var(--line)',
-        borderRadius: 18,
-        padding: 24,
-        marginTop: 16
-      }}>
+      <section
+        style={{
+          background: '#fff',
+          border: '1px solid var(--line)',
+          borderRadius: 18,
+          padding: 24,
+          marginTop: 16,
+        }}
+      >
         <span className="eyebrow">نیا اکاؤنٹ</span>
-        <h1 style={{ fontSize: 28, marginBottom: 6 }}>بازار میں شامل ہوں</h1>
+
+        <h1 style={{ fontSize: 28, marginBottom: 6 }}>
+          بازار میں شامل ہوں
+        </h1>
 
         <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>
-          بائر یا سیلر اکاؤنٹ بنائیں۔ سیلر اکاؤنٹ مصنوعات لسٹ کرنے سے پہلے ایڈمن کی تصدیق سے گزرے گا۔
+          بائر یا سیلر اکاؤنٹ بنائیں۔ سیلر اکاؤنٹ مصنوعات لسٹ کرنے سے
+          پہلے ایڈمن کی تصدیق سے گزرے گا۔
         </p>
 
         {error && (
-          <p role="alert" style={{
-            background: '#fff0ed',
-            color: '#9a3020',
-            padding: 12,
-            borderRadius: 8
-          }}>
+          <p
+            role="alert"
+            style={{
+              background: '#fff0ed',
+              color: '#9a3020',
+              padding: 12,
+              borderRadius: 8,
+            }}
+          >
             {error}
           </p>
         )}
@@ -227,17 +309,35 @@ export default function SignupPage() {
 
           <label>
             موبائل نمبر
-            <input name="phone" type="tel" placeholder="03XXXXXXXXX" autoComplete="tel" />
+            <input
+              name="phone"
+              type="tel"
+              placeholder="03XXXXXXXXX"
+              autoComplete="tel"
+            />
           </label>
 
           <label>
             ای میل *
-            <input name="email" type="email" required autoComplete="email" dir="ltr" />
+            <input
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              dir="ltr"
+            />
           </label>
 
           <label>
             پاس ورڈ (کم از کم 8 حروف) *
-            <input name="password" type="password" minLength={8} required autoComplete="new-password" dir="ltr" />
+            <input
+              name="password"
+              type="password"
+              minLength={8}
+              required
+              autoComplete="new-password"
+              dir="ltr"
+            />
           </label>
 
           <label>
@@ -252,19 +352,34 @@ export default function SignupPage() {
             شہر
             <select name="city" defaultValue="">
               <option value="">شہر منتخب کریں</option>
-              {['کراچی','لاہور','اسلام آباد','راولپنڈی','پشاور','کوئٹہ','فیصل آباد','ملتان','حیدرآباد','دیگر'].map(city => (
-                <option key={city} value={city}>{city}</option>
+              {[
+                'کراچی',
+                'لاہور',
+                'اسلام آباد',
+                'راولپنڈی',
+                'پشاور',
+                'کوئٹہ',
+                'فیصل آباد',
+                'ملتان',
+                'حیدرآباد',
+                'دیگر',
+              ].map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
               ))}
             </select>
           </label>
 
-          <fieldset style={{
-            border: '1px solid var(--line)',
-            borderRadius: 12,
-            padding: 14,
-            display: 'grid',
-            gap: 12
-          }}>
+          <fieldset
+            style={{
+              border: '1px solid var(--line)',
+              borderRadius: 12,
+              padding: 14,
+              display: 'grid',
+              gap: 12,
+            }}
+          >
             <legend style={{ fontWeight: 700, padding: '0 8px' }}>
               سیلر کی معلومات
             </legend>
@@ -276,7 +391,10 @@ export default function SignupPage() {
 
             <label>
               کاروبار کی قسم
-              <input name="business_type" placeholder="مثلاً گارمنٹس، کریانہ، الیکٹرانکس" />
+              <input
+                name="business_type"
+                placeholder="مثلاً گارمنٹس، کریانہ، الیکٹرانکس"
+              />
             </label>
 
             <label>
@@ -285,80 +403,190 @@ export default function SignupPage() {
             </label>
           </fieldset>
 
-          <fieldset style={{
-            border: '1px solid var(--line)',
-            borderRadius: 12,
-            padding: 14,
-            display: 'grid',
-            gap: 12
-          }}>
+          <fieldset
+            style={{
+              border: '1px solid var(--line)',
+              borderRadius: 12,
+              padding: 14,
+              display: 'grid',
+              gap: 12,
+            }}
+          >
             <legend style={{ fontWeight: 700, padding: '0 8px' }}>
               سیلر کی GPS لوکیشن کی تصدیق
             </legend>
 
             <p style={{ color: 'var(--muted)', lineHeight: 1.8, margin: 0 }}>
-              دھوکہ دہی سے بچاؤ اور کاروباری تصدیق کے لیے دونوں مقامات محفوظ کیے جائیں گے۔ آپ کی GPS لوکیشن عوامی کیٹلاگ میں نہیں دکھائی جائے گی۔
+              دھوکہ دہی سے بچاؤ اور کاروباری تصدیق کے لیے دونوں مقامات
+              محفوظ کیے جائیں گے۔ آپ کی GPS لوکیشن عوامی کیٹلاگ میں
+              نہیں دکھائی جائے گی۔
             </p>
 
-            <input type="hidden" name="registration_latitude" value={registrationLocation?.latitude ?? ''} />
-            <input type="hidden" name="registration_longitude" value={registrationLocation?.longitude ?? ''} />
-            <input type="hidden" name="registration_accuracy_m" value={registrationLocation?.accuracy ?? ''} />
+            <input
+              type="hidden"
+              name="registration_latitude"
+              value={registrationLocation?.latitude ?? ''}
+            />
 
-            <input type="hidden" name="business_latitude" value={businessLocation?.latitude ?? ''} />
-            <input type="hidden" name="business_longitude" value={businessLocation?.longitude ?? ''} />
-            <input type="hidden" name="business_accuracy_m" value={businessLocation?.accuracy ?? ''} />
+            <input
+              type="hidden"
+              name="registration_longitude"
+              value={registrationLocation?.longitude ?? ''}
+            />
 
-            <input type="hidden" name="business_pin_latitude" value={businessPin?.latitude ?? ''} />
-            <input type="hidden" name="business_pin_longitude" value={businessPin?.longitude ?? ''} />
+            <input
+              type="hidden"
+              name="registration_accuracy_m"
+              value={registrationLocation?.accuracy ?? ''}
+            />
 
-            <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: 12 }}>
+            <input
+              type="hidden"
+              name="business_latitude"
+              value={businessLocation?.latitude ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_longitude"
+              value={businessLocation?.longitude ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_accuracy_m"
+              value={businessLocation?.accuracy ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_pin_latitude"
+              value={businessPin?.latitude ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_pin_longitude"
+              value={businessPin?.longitude ?? ''}
+            />
+
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 9,
+                padding: 12,
+              }}
+            >
               <b>1۔ رجسٹریشن کے وقت آپ کی موجودہ لوکیشن</b>
+
               <p style={{ color: 'var(--muted)', fontSize: 13 }}>
                 جہاں آپ اس وقت بیٹھ کر اکاؤنٹ بنا رہے ہیں۔
               </p>
+
               <button
                 type="button"
                 className="outline"
                 disabled={loadingLocation !== ''}
                 onClick={() => captureLocation('registration')}
               >
-                {loadingLocation === 'registration' ? 'لوکیشن حاصل ہو رہی ہے...' : 'میری موجودہ لوکیشن حاصل کریں'}
+                {loadingLocation === 'registration'
+                  ? 'لوکیشن حاصل ہو رہی ہے...'
+                  : 'میری موجودہ لوکیشن حاصل کریں'}
               </button>
-              {registrationStatus && <p role="status" style={{ color: registrationLocation ? 'green' : '#b42318' }}>{registrationStatus}</p>}
+
+              {registrationStatus && (
+                <p
+                  role="status"
+                  style={{
+                    color: registrationLocation ? 'green' : '#b42318',
+                  }}
+                >
+                  {registrationStatus}
+                </p>
+              )}
+
               {registrationLocation && (
-                <small>GPS درستگی: تقریباً {Math.round(registrationLocation.accuracy)} میٹر</small>
+                <small>
+                  GPS درستگی: تقریباً{' '}
+                  {Math.round(registrationLocation.accuracy)} میٹر
+                </small>
               )}
             </div>
 
-            <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: 12 }}>
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 9,
+                padding: 12,
+              }}
+            >
               <b>2۔ دکان / گودام کی لوکیشن</b>
+
               <p style={{ color: 'var(--muted)', fontSize: 13 }}>
                 یہ بٹن دکان یا گودام پر موجود ہو کر دبائیں۔
               </p>
+
               <button
                 type="button"
                 className="outline"
                 disabled={loadingLocation !== ''}
                 onClick={() => captureLocation('business')}
               >
-                {loadingLocation === 'business' ? 'لوکیشن حاصل ہو رہی ہے...' : 'دکان / گودام کی لوکیشن حاصل کریں'}
+                {loadingLocation === 'business'
+                  ? 'لوکیشن حاصل ہو رہی ہے...'
+                  : 'دکان / گودام کی لوکیشن حاصل کریں'}
               </button>
-              {businessStatus && <p role="status" style={{ color: businessLocation ? 'green' : '#b42318' }}>{businessStatus}</p>}
+
+              {businessStatus && (
+                <p
+                  role="status"
+                  style={{
+                    color: businessLocation ? 'green' : '#b42318',
+                  }}
+                >
+                  {businessStatus}
+                </p>
+              )}
+
               {businessLocation && (
-                <small>GPS درستگی: تقریباً {Math.round(businessLocation.accuracy)} میٹر</small>
+                <small>
+                  GPS درستگی: تقریباً{' '}
+                  {Math.round(businessLocation.accuracy)} میٹر
+                </small>
               )}
             </div>
 
-            <div style={{ border: '1px solid var(--line)', borderRadius: 9, padding: 12 }}>
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 9,
+                padding: 12,
+              }}
+            >
               <b>3۔ نقشے پر دکان یا گودام کا صحیح مقام منتخب کریں</b>
-              <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.8 }}>
-                نقشے پر دکان کی جگہ کلک کریں۔ سرخ پن کو انگلی یا ماؤس سے گھسیٹ کر بھی درست مقام پر رکھ سکتے ہیں۔
+
+              <p
+                style={{
+                  color: 'var(--muted)',
+                  fontSize: 13,
+                  lineHeight: 1.8,
+                }}
+              >
+                پہلے دکان کی GPS لوکیشن حاصل کریں۔ نقشہ خود آپ کی
+                دکان پر زوم ہوگا۔ پھر ضرورت کے مطابق سرخ پن کو
+                ماؤس یا انگلی سے گھسیٹ کر درست جگہ پر رکھیں۔
               </p>
 
-              <BusinessMap selected={businessPin} onSelect={selectBusinessPin} />
+              <BusinessMap
+                selected={businessPin}
+                onSelect={selectBusinessPin}
+              />
 
               {businessPin ? (
-                <p role="status" style={{ color: 'green', fontSize: 13 }}>
+                <p
+                  role="status"
+                  style={{ color: 'green', fontSize: 13 }}
+                >
                   نقشے کا پن منتخب ہوگیا ہے۔
                   <br />
                   Latitude: {businessPin.latitude.toFixed(6)}
@@ -372,19 +600,34 @@ export default function SignupPage() {
               )}
             </div>
 
-            <p style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.8 }}>
-              نوٹ: GPS کی اجازت دینا ضروری ہے۔ نقشے کا پن دکان کی جگہ کی نشاندہی کے لیے ہے؛ ایڈمن دیگر دستاویزات اور شواہد بھی چیک کرے گا۔
+            <p
+              style={{
+                fontSize: 12,
+                color: 'var(--muted)',
+                lineHeight: 1.8,
+              }}
+            >
+              نوٹ: GPS کی اجازت دینا ضروری ہے۔ نقشے کا پن دکان کی
+              جگہ کی نشاندہی کے لیے ہے؛ ایڈمن دیگر دستاویزات اور
+              شواہد بھی چیک کرے گا۔
             </p>
           </fieldset>
 
-          <button className="primary" type="submit" style={{ width: '100%', padding: 14 }}>
+          <button
+            className="primary"
+            type="submit"
+            style={{ width: '100%', padding: 14 }}
+          >
             اکاؤنٹ بنائیں
           </button>
         </form>
 
         <p style={{ marginTop: 18 }}>
           پہلے سے اکاؤنٹ ہے؟{' '}
-          <Link href="/login" style={{ color: 'var(--green)', fontWeight: 700 }}>
+          <Link
+            href="/login"
+            style={{ color: 'var(--green)', fontWeight: 700 }}
+          >
             لاگ اِن کریں
           </Link>
         </p>
