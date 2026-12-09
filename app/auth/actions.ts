@@ -318,7 +318,16 @@ export async function uploadVerificationDocumentAction(
       'صرف JPG، PNG یا PDF فائل، زیادہ سے زیادہ 5MB، اپ لوڈ کریں۔'
     );
   }
-
+if (
+    documentType === 'selfie' &&
+    !['image/jpeg', 'image/png'].includes(file.type)
+  ) {
+    go(
+      '/seller/documents',
+      'error',
+      'سیلفی کے لیے صرف JPG یا PNG تصویر اپ لوڈ کریں۔'
+    );
+  }
   const supabase = await createClient();
 
   const {
