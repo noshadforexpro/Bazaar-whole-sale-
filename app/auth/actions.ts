@@ -287,17 +287,16 @@ export async function uploadVerificationDocumentAction(
   const documentType = field(formData, 'document_type');
   const file = formData.get('document');
 
-  if (
-  ![
-  'identity',
-  'identity_front',
-  'identity_back',
-  'selfie',
-  'business_registration',
-  'shop_photo',
-  'address_proof',
-  'other',
-].includes(documentType) 
+ if (
+    ![
+      'identity_front',
+      'identity_back',
+      'selfie',
+      'business_registration',
+      'shop_photo',
+      'address_proof',
+      'other',
+    ].includes(documentType) ||
     !(file instanceof File) ||
     file.size === 0
   ) {
