@@ -380,7 +380,7 @@ if (recordError) {
     go(
       '/seller/documents',
       'error',
-      دستاویز کا ریکارڈ محفوظ نہیں ہوسکا: ${recordError.message}
+   'دستاویز کا ریکارڈ محفوظ نہیں ہوسکا: ' + recordError.message 
     );
   }
  
