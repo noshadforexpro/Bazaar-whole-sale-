@@ -246,7 +246,7 @@ export async function reviewSellerAction(formData: FormData) {
 
   const admin = createAdminClient();
 
-  const { error } = await admin
+  const { data: updatedSeller, error: sellerError } = await admin
     .from('seller_profiles')
     .update({
       verification_status: decision,
@@ -254,13 +254,23 @@ export async function reviewSellerAction(formData: FormData) {
         decision === 'verified' ? new Date().toISOString() : null,
       verified_by: user.id,
     })
-    .eq('user_id', sellerId);
+    .eq('user_id', sellerId)
+    .select('user_id')
+    .maybeSingle();
 
-  if (error) {
-    go('/admin', 'error', 'اسٹیٹس اپ ڈیٹ نہیں ہوسکا۔');
+  if (sellerError) {
+    go(
+      '/admin',
+      'error',
+      'سیلر کا اسٹیٹس اپ ڈیٹ نہیں ہوا: ' + sellerError.message
+    );
   }
 
-  await admin
+  if (!updatedSeller) {
+    go('/admin', 'error', 'اس سیلر کا ریکارڈ نہیں ملا۔');
+  }
+
+  const { error: docsError } = await admin
     .from('verification_documents')
     .update({
       review_status: decision,
@@ -270,15 +280,46 @@ export async function reviewSellerAction(formData: FormData) {
     })
     .eq('seller_id', sellerId);
 
-  await admin.from('audit_logs').insert({
-    actor_id: user.id,
-    action: `seller_${decision}`,
-    entity_type: 'seller_profile',
-    entity_id: sellerId,
-    details: { note },
-  });
+  if (docsError) {
+    go(
+      '/admin',
+      'error',
+      'سیلر کا اسٹیٹس اپ ڈیٹ ہوگیا، لیکن دستاویزات کا جائزہ محفوظ نہیں ہوا: ' +
+        docsError.message
+    );
+  }
 
-  go('/admin', 'message', 'سیلر کی درخواست اپ ڈیٹ ہوگئی۔');
+  const { error: auditError } = await admin
+    .from('audit_logs')
+    .insert({
+      actor_id: user.id,
+      action: 'seller_' + decision,
+      entity_type: 'seller_profile',
+      entity_id: sellerId,
+      details: { note },
+    });
+
+  if (auditError) {
+    go(
+      '/admin',
+      'error',
+      'اسٹیٹس اپ ڈیٹ ہوگیا، لیکن Audit Log محفوظ نہیں ہوا: ' +
+        auditError.message
+    );
+  }
+
+  const successMessages: Record<string, string> = {
+    verified: 'الحمدللہ! سیلر کامیابی سے ویریفائی ہوگیا۔',
+    rejected: 'سیلر کی درخواست مسترد کردی گئی۔',
+    under_review: 'سیلر کی درخواست مزید جانچ کے لیے بھیج دی گئی۔',
+    suspended: 'سیلر کا اکاؤنٹ معطل کردیا گیا۔',
+  };
+
+  go(
+    '/admin',
+    'message',
+    successMessages[decision] || 'سیلر کی درخواست اپ ڈیٹ ہوگئی۔'
+  );
 }
 
 export async function uploadVerificationDocumentAction(
