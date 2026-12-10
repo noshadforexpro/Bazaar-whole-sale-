@@ -360,7 +360,7 @@ if (uploadError) {
     go(
       '/seller/documents',
       'error',
-      فائل اپ لوڈ نہیں ہوسکی: ${uploadError.message}
+   'فائل اپ لوڈ نہیں ہوسکی: ' + uploadError.message 
     );
   }
  
