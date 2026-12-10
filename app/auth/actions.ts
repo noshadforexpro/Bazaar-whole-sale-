@@ -356,14 +356,14 @@ if (
       contentType: file.type,
       upsert: false,
     });
-
-  if (uploadError) {
+if (uploadError) {
     go(
       '/seller/documents',
       'error',
-      'فائل اپ لوڈ نہیں ہوسکی۔ دوبارہ کوشش کریں۔'
+      فائل اپ لوڈ نہیں ہوسکی: ${uploadError.message}
     );
   }
+ 
 
   const { error: recordError } = await supabase
     .from('verification_documents')
@@ -372,8 +372,7 @@ if (
       document_type: documentType,
       storage_path: path,
     });
-
-  if (recordError) {
+if (recordError) {
     await supabase.storage
       .from('seller-verification')
       .remove([path]);
@@ -381,9 +380,10 @@ if (
     go(
       '/seller/documents',
       'error',
-      'دستاویز کا ریکارڈ محفوظ نہیں ہوسکا۔'
+      دستاویز کا ریکارڈ محفوظ نہیں ہوسکا: ${recordError.message}
     );
   }
+ 
 
   go(
     '/seller/documents',
