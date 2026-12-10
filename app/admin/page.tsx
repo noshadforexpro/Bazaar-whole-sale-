@@ -207,7 +207,7 @@ const documentLabels: Record<string, string> = {
           </p>
         )}
 
-        {listError && (
+       {listError && (
           <p
             role="alert"
             style={{
@@ -220,20 +220,29 @@ const documentLabels: Record<string, string> = {
           </p>
         )}
 
-      {docsResult?.error && (
-  <p
-    role="alert"
-    style={{
-      color: 'red',
-      background: '#fff0ed',
-      padding: 12,
-      borderRadius: 8,
-    }}
-  >
-    دستاویزات حاصل کرنے میں مسئلہ:
-    {docsResult.error.message}
-  </p>
-)} 
+        {docsResult?.error && (
+          <p
+            role="alert"
+            style={{
+              color: 'red',
+              background: '#fff0ed',
+              padding: 12,
+              borderRadius: 8,
+            }}
+          >
+            دستاویزات حاصل کرنے میں مسئلہ:
+            {docsResult.error.message}
+          </p>
+        )}
+
+        {locationsResult?.error && (
+          <p
+            role="alert"
+            style={{
+              color: 'red',
+              background: '#fff0ed',
+              padding: 12,
+            }}
           >
             لوکیشن کا ریکارڈ حاصل نہیں ہوسکا:
             {locationsResult.error.message}
