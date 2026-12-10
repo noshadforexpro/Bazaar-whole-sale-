@@ -149,13 +149,16 @@ export default async function AdminPage({
     })
   );
 
-  const documentLabels: Record<string, string> = {
-    identity: 'شناختی دستاویز',
-    business_registration: 'کاروباری رجسٹریشن',
-    shop_photo: 'دکان / گودام کی تصویر',
-    address_proof: 'پتے کا ثبوت',
-    other: 'دیگر',
-  };
+const documentLabels: Record<string, string> = {
+  identity: 'شناختی دستاویز',
+  identity_front: 'شناختی کارڈ کا فرنٹ حصہ',
+  identity_back: 'شناختی کارڈ کا بیک حصہ',
+  selfie: 'سیلر کی اپنی تصویر (Selfie)',
+  business_registration: 'کاروبار کی رجسٹریشن یا دکان کے کاغذات',
+  shop_photo: 'دکان یا گودام کی تصویر',
+  address_proof: 'کاروباری پتے کا ثبوت',
+  other: 'دیگر دستاویز',
+};
 
   return (
     <main className="wrap" style={{ padding: '35px 0 70px' }}>
@@ -217,14 +220,20 @@ export default async function AdminPage({
           </p>
         )}
 
-        {locationsResult?.error && (
-          <p
-            role="alert"
-            style={{
-              color: 'red',
-              background: '#fff0ed',
-              padding: 12,
-            }}
+      {docsResult?.error && (
+  <p
+    role="alert"
+    style={{
+      color: 'red',
+      background: '#fff0ed',
+      padding: 12,
+      borderRadius: 8,
+    }}
+  >
+    دستاویزات حاصل کرنے میں مسئلہ:
+    {docsResult.error.message}
+  </p>
+)} 
           >
             لوکیشن کا ریکارڈ حاصل نہیں ہوسکا:
             {locationsResult.error.message}
