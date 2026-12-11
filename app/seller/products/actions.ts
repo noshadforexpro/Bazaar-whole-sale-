@@ -75,7 +75,7 @@ const generatedProductSlug = name
   .replace(/[^a-z0-9]+/g, '-')
   .replace(/^-|-$/g, '');
 
-const slug = ${generatedProductSlug || 'product'}-${Date.now()};
+const slug = `${generatedProductSlug || 'product'}-${Date.now()}`;
   const { error } = await supabase
     .from('products')
     .insert({
