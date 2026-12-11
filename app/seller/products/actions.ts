@@ -70,13 +70,12 @@ export async function createProductAction(formData: FormData) {
     redirect('/seller/products/new?error=' + encodeURIComponent('درست کیٹیگری منتخب کریں۔'));
   }
 
-  const baseSlug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+ const productSlugBase = name
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-|-$/g, '');
 
-  const slug = ${baseSlug || 'product'}-${Date.now()};
-
+const slug = ${productSlugBase || 'product'}-${Date.now()};
   const { error } = await supabase
     .from('products')
     .insert({
