@@ -129,7 +129,7 @@ export async function createProductAction(formData: FormData) {
   for (let index = 0; index < files.length; index++) {
     const file = files[index];
     const extension = allowedTypes[file.type];
-    const path = ${user.id}/${productId}/${crypto.randomUUID()}.${extension};
+    const path = `${user.id}/${productId}/${crypto.randomUUID()}.${extension}`;
 
     const { error: uploadError } = await supabase.storage
       .from('product-images')
