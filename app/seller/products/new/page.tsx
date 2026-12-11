@@ -1,4 +1,4 @@
- const slug = ${generatedProductSlug || 'product'}-${Date.now()};
+import Link from 'next/link'; 
  import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
