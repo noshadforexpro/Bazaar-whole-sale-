@@ -55,6 +55,9 @@ export default async function DashboardPage({
           .maybeSingle()
       : { data: null, error: null };
 
+  const isVerified =
+    seller?.verification_status === 'verified';
+
   return (
     <main className="wrap" style={{ padding: '35px 0 70px' }}>
       <section style={{
@@ -115,9 +118,19 @@ export default async function DashboardPage({
               ایڈمن ضرورت کے مطابق مزید دستاویزات مانگ سکتا ہے۔
             </p>
 
-            <Link className="primary" href="/seller/documents">
-              ویریفکیشن دستاویزات جمع کریں
-            </Link>
+            <p>
+              <Link className="primary" href="/seller/documents">
+                ویریفکیشن دستاویزات جمع کریں
+              </Link>
+            </p>
+
+            {isVerified && (
+              <p style={{ marginTop: 16 }}>
+                <Link className="primary" href="/seller/products">
+                  میری مصنوعات
+                </Link>
+              </p>
+            )}
           </div>
         )}
 
