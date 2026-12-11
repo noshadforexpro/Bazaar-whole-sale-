@@ -1,4 +1,4 @@
-import Link from 'next/link'; 
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createProductAction } from '../actions';
@@ -204,6 +204,35 @@ export default async function NewProductPage({
               />
             </label>
 
+            <div>
+              <label style={{ fontWeight: 'bold' }}>
+                پروڈکٹ کی تصاویر لازمی شامل کریں *
+              </label>
+
+              <input
+                type="file"
+                name="images"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                required
+                style={{
+                  ...inputStyle,
+                  padding: 14,
+                }}
+              />
+
+              <p style={{
+                color: 'var(--muted)',
+                fontSize: 13,
+                lineHeight: 1.8,
+                marginTop: 7
+              }}>
+                کم از کم 1 اور زیادہ سے زیادہ 5 تصاویر منتخب کریں۔
+                JPG، PNG یا WebP فارمیٹ قابل قبول ہے۔
+                ہر تصویر کا سائز 5 MB سے زیادہ نہ ہو۔
+              </p>
+            </div>
+
             <p style={{
               background: '#fff7e6',
               padding: 12,
@@ -220,7 +249,7 @@ export default async function NewProductPage({
               disabled={!categories || categories.length === 0}
               style={{ padding: 14, cursor: 'pointer' }}
             >
-              پروڈکٹ محفوظ کریں
+              پروڈکٹ اور تصاویر محفوظ کریں
             </button>
 
             <Link href="/seller/products">
