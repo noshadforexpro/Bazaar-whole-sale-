@@ -99,7 +99,7 @@ export async function createProductAction(formData: FormData) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-  const slug = ${generatedProductSlug || 'product'}-${Date.now()};
+  const slug = `${generatedProductSlug || 'product'}-${Date.now()}`;
   const productId = crypto.randomUUID();
 
   const uploadedPaths: string[] = [];
