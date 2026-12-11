@@ -1,4 +1,4 @@
-[1:46 AM, 12/12/2026] Noshad Hussain: const slug = ${generatedProductSlug || 'product'}-${Date.now()};
+ const slug = ${generatedProductSlug || 'product'}-${Date.now()};
 [1:52 AM, 12/12/2026] Noshad Hussain: import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
