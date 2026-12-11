@@ -1,5 +1,5 @@
  const slug = ${generatedProductSlug || 'product'}-${Date.now()};
-[1:52 AM, 12/12/2026] Noshad Hussain: import Link from 'next/link';
+ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createProductAction } from '../actions';
