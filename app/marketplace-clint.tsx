@@ -20,10 +20,16 @@ type Product = {
 const categories = ['تمام مصنوعات','کپڑے اور ٹیکسٹائل','موبائل اور الیکٹرانکس','گھریلو سامان','کریانہ اور فوڈ','اسٹیشنری','بیوٹی اور پرسنل کیئر','الیکٹریکل','جوتے اور فیشن'];
 const cities = ['تمام شہر','کراچی','لاہور','اسلام آباد','راولپنڈی','پشاور','کوئٹہ','فیصل آباد'];
 const money = (n:number) => new Intl.NumberFormat('en-PK',{style:'currency',currency:'PKR',maximumFractionDigits:0}).format(n);
-export default function Home({ products }: { products: Product[] }){
- const [query,setQuery]=useState('');:
-: const categories = ['تمام مصنوعات', ...Array.from(new Set(products.map(p => p.category)))];
-const cities = ['تمام شہر', ...Array.from(new Set(products.map(p => p.city)))]; const [category,setCategory]=useState('تمام مصنوعات'); const [city,setCity]=useState('تمام شہر'); const [verifiedOnly,setVerifiedOnly]=useState(false); const [cart,setCart]=useState<string[]>([]); const [notice,setNotice]=useState('');
+export default function Home({ products }: { products: Product[] }) {
+  const [query,setQuery]=useState('');
+  const [category,setCategory]=useState('تمام مصنوعات');
+  const [city,setCity]=useState('تمام شہر');
+  const [verifiedOnly,setVerifiedOnly]=useState(false);
+  const [cart,setCart]=useState<string[]>([]);
+  const [notice,setNotice]=useState('');
+
+  const categories = ['تمام مصنوعات', ...Array.from(new Set(products.map(p => p.category)))];
+  const cities = ['تمام شہر', ...Array.from(new Set(products.map(p => p.city)))]; const [category,setCategory]=useState('تمام مصنوعات'); const [city,setCity]=useState('تمام شہر'); const [verifiedOnly,setVerifiedOnly]=useState(false); const [cart,setCart]=useState<string[]>([]); const [notice,setNotice]=useState('');
  const filtered=useMemo(()=>products.filter(p=>(category==='تمام مصنوعات'||p.category===category)&&(city==='تمام شہر'||p.city===city)&&(!verifiedOnly||p.verified)&&(p.name+' '+p.seller+' '+p.category).toLowerCase().includes(query.toLowerCase())),[query,category,city,verifiedOnly]);
  const add=(id:string)=>{setCart(old=>[...old,id]);setNotice('پروڈکٹ ڈیمو کارٹ میں شامل ہوگئی۔ حقیقی آرڈر کے لیے بیک اینڈ اور لاگ اِن سیٹ اپ کرنا ہوگا۔');setTimeout(()=>setNotice(''),4500)};
  return <main>
