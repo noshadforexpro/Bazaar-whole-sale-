@@ -1,3 +1,4 @@
+import ProductReviewList from './product-review-list';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -254,6 +255,7 @@ const documentLabels: Record<string, string> = {
         )}
 
         <div style={{ display: 'grid', gap: 14 }}>
+          <ProductReviewList /> 
           {sellers?.map((seller) => {
             const location = locationBySeller.get(seller.user_id);
 
