@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin';
-import { reviewProductAction } from './product-actions';
+import { reviewProductAction } from './product-action';
 
 export default async function ProductReviewList() {
   const admin = createAdminClient();
