@@ -21,7 +21,7 @@ const categories = ['تمام مصنوعات','کپڑے اور ٹیکسٹائل'
 const cities = ['تمام شہر','کراچی','لاہور','اسلام آباد','راولپنڈی','پشاور','کوئٹہ','فیصل آباد'];
 const money = (n:number) => new Intl.NumberFormat('en-PK',{style:'currency',currency:'PKR',maximumFractionDigits:0}).format(n);
 export default function Home({ products }: { products: Product[] }){
- const [query,setQuery]=useState('');: export default function Home({ products }: { products: Product[] }){
+ const [query,setQuery]=useState('');:
 : const categories = ['تمام مصنوعات', ...Array.from(new Set(products.map(p => p.category)))];
 const cities = ['تمام شہر', ...Array.from(new Set(products.map(p => p.city)))]; const [category,setCategory]=useState('تمام مصنوعات'); const [city,setCity]=useState('تمام شہر'); const [verifiedOnly,setVerifiedOnly]=useState(false); const [cart,setCart]=useState<string[]>([]); const [notice,setNotice]=useState('');
  const filtered=useMemo(()=>products.filter(p=>(category==='تمام مصنوعات'||p.category===category)&&(city==='تمام شہر'||p.city===city)&&(!verifiedOnly||p.verified)&&(p.name+' '+p.seller+' '+p.category).toLowerCase().includes(query.toLowerCase())),[query,category,city,verifiedOnly]);
