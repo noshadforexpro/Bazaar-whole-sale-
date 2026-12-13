@@ -375,7 +375,7 @@ export default function Home({
                   </div>
 
                  <Link
-  href={/checkout/${p.id}}
+  href={`/checkout/${p.id}`}
   className="addcart"
 >
   آرڈر کی تفصیل <ArrowLeft size={16} />
