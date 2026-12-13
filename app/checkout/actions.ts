@@ -12,7 +12,7 @@ export async function createOrderAction(formData: FormData) {
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    redirect('/login');
+    redirect('/signup');
   }
 
   const productId = String(formData.get('product_id') || '');
