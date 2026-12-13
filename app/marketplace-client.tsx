@@ -374,12 +374,12 @@ export default function Home({
                     <span>کم از کم {p.moq} عدد</span>
                   </div>
 
-                  <button
-                    className="addcart"
-                    onClick={() => add(p.id)}
-                  >
-                    آرڈر کی تفصیل <ArrowLeft size={16} />
-                  </button>
+                 <Link
+  href={/checkout/${p.id}}
+  className="addcart"
+>
+  آرڈر کی تفصیل <ArrowLeft size={16} />
+</Link>
                 </div>
               </article>
             ))}
