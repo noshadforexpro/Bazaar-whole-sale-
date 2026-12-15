@@ -142,13 +142,22 @@ export default async function DashboardPage({
           </p>
         )}
 
-        {profile.role === 'buyer' && (
-          <p>
-            <Link className="primary" href="/">
-              ہول سیل مصنوعات دیکھیں
-            </Link>
-          </p>
-        )}
+      {profile.role === 'buyer' && (
+  <div style={{
+    display: 'flex',
+    gap: 12,
+    flexWrap: 'wrap',
+    marginTop: 20
+  }}>
+    <Link className="primary" href="/">
+      ہول سیل مصنوعات دیکھیں
+    </Link>
+
+    <Link className="primary" href="/orders">
+      میرے آرڈرز
+    </Link>
+  </div>
+)} 
 
         <form action={signOutAction} style={{ marginTop: 20 }}>
           <button className="outline" type="submit">
