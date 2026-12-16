@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import ProductReviewList from './product-review-list';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
