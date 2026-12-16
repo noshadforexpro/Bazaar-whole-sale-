@@ -174,7 +174,16 @@ const documentLabels: Record<string, string> = {
         <span className="eyebrow">صرف مجاز ایڈمن</span>
 
         <h1 style={{ fontSize: 28 }}>سیلر ویریفکیشن پینل</h1>
-
+<div style={{
+  display: 'flex',
+  gap: 10,
+  flexWrap: 'wrap',
+  margin: '16px 0',
+}}>
+  <Link href="/admin/orders" className="primary">
+    آرڈرز مینجمنٹ
+  </Link>
+</div>
         <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>
           دستاویزات کی اصل جانچ مکمل ہونے کے بعد ہی منظوری دیں۔
           دستاویزات نجی Storage میں محفوظ ہیں؛ ہر فائل کا لنک 30 منٹ
