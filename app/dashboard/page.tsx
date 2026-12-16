@@ -94,45 +94,54 @@ export default async function DashboardPage({
         )}
 
         {profile.role === 'seller' && (
-          <div style={{
-            padding: 16,
-            background: '#f3f8f4',
-            borderRadius: 12,
-            margin: '18px 0'
-          }}>
-            <b>{seller?.business_name || 'کاروباری پروفائل'}</b>
+  <div style={{
+    padding: 16,
+    background: '#f3f8f4',
+    borderRadius: 12,
+    margin: '18px 0'
+  }}>
+    <b>{seller?.business_name || 'کاروباری پروفائل'}</b>
 
-            <p>
-              ویریفکیشن اسٹیٹس:{' '}
-              <strong>
-                {seller?.verification_status || 'زیرِ التوا'}
-              </strong>
-            </p>
+    <p>
+      ویریفکیشن اسٹیٹس:{' '}
+      <strong>
+        {seller?.verification_status || 'زیرِ التوا'}
+      </strong>
+    </p>
 
-            {sellerError && (
-              <p>Seller Profile Error: {sellerError.message}</p>
-            )}
+    {sellerError && (
+      <p>Seller Profile Error: {sellerError.message}</p>
+    )}
 
-            <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
-              منظوری سے پہلے مصنوعات عوامی کیٹلاگ میں نظر نہیں آئیں گی۔
-              ایڈمن ضرورت کے مطابق مزید دستاویزات مانگ سکتا ہے۔
-            </p>
+    <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
+      منظوری سے پہلے مصنوعات عوامی کیٹلاگ میں نظر نہیں آئیں گی۔
+      ایڈمن ضرورت کے مطابق مزید دستاویزات مانگ سکتا ہے۔
+    </p>
 
-            <p>
-              <Link className="primary" href="/seller/documents">
-                ویریفکیشن دستاویزات جمع کریں
-              </Link>
-            </p>
+    <p>
+      <Link className="primary" href="/seller/documents">
+        ویریفکیشن دستاویزات جمع کریں
+      </Link>
+    </p>
 
-            {isVerified && (
-              <p style={{ marginTop: 16 }}>
-                <Link className="primary" href="/seller/products">
-                  میری مصنوعات
-                </Link>
-              </p>
-            )}
-          </div>
-        )}
+    {isVerified && (
+      <div style={{
+        display: 'flex',
+        gap: 12,
+        flexWrap: 'wrap',
+        marginTop: 16
+      }}>
+        <Link className="primary" href="/seller/products">
+          میری مصنوعات
+        </Link>
+
+        <Link className="primary" href="/seller/orders">
+          میرے آرڈرز
+        </Link>
+      </div>
+    )}
+  </div>
+)}
 
         {profile.role === 'admin' && (
           <p>
