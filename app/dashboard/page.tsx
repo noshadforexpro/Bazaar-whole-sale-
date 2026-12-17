@@ -143,13 +143,22 @@ export default async function DashboardPage({
   </div>
 )}
 
-        {profile.role === 'admin' && (
-          <p>
-            <Link className="primary" href="/admin">
-              ایڈمن ویریفکیشن پینل کھولیں
-            </Link>
-          </p>
-        )}
+     {profile.role === 'admin' && (
+  <div style={{
+    display: 'flex',
+    gap: 12,
+    flexWrap: 'wrap',
+    marginTop: 20
+  }}>
+    <Link className="primary" href="/admin">
+      ایڈمن ویریفکیشن پینل
+    </Link>
+
+    <Link className="primary" href="/admin/orders">
+      آرڈرز مینجمنٹ
+    </Link>
+  </div>
+)}
 
       {profile.role === 'buyer' && (
   <div style={{
