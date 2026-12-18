@@ -464,3 +464,156 @@ export async function signInAction(formData: FormData) {
 
   redirect('/dashboard');
 }
+export async function uploadVerificationDocumentAction(formData: FormData) {
+  const supabase = await createClient();
+
+  // لاگ اِن صارف کی تصدیق
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    redirect('/login');
+  }
+
+  // صرف سیلر کو اجازت
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (profile?.role !== 'seller') {
+    redirect('/dashboard');
+  }
+
+  const documentType = String(
+    formData.get('document_type') ?? ''
+  );
+
+  const allowedTypes = [
+    'identity',
+    'identity_front',
+    'identity_back',
+    'selfie',
+    'business_registration',
+    'shop_photo',
+    'address_proof',
+    'other',
+  ];
+
+  if (!allowedTypes.includes(documentType)) {
+    redirect('/seller/documents?error=' +
+      encodeURIComponent('دستاویز کی قسم درست نہیں ہے۔'));
+  }
+
+  const file = formData.get('document');
+
+  if (!(file instanceof File) || file.size === 0) {
+    redirect('/seller/documents?error=' +
+      encodeURIComponent('براہِ کرم فائل منتخب کریں۔'));
+  }
+
+  // زیادہ سے زیادہ 5MB
+  if (file.size > 5 * 1024 * 1024) {
+    redirect('/seller/documents?error=' +
+      encodeURIComponent('فائل کا سائز 5MB سے زیادہ نہیں ہونا چاہیے۔'));
+  }
+
+  // فائل کی قسم کی جانچ
+  const allowedMimeTypes = [
+    'image/jpeg',
+    'image/png',
+    'application/pdf',
+  ];
+
+  if (!allowedMimeTypes.includes(file.type)) {
+    redirect('/seller/documents?error=' +
+      encodeURIComponent('صرف JPG، PNG یا PDF فائل اپ لوڈ کریں۔'));
+  }
+
+  if (documentType === 'selfie' &&
+      !['image/jpeg', 'image/png'].includes(file.type)) {
+    redirect('/seller/documents?error=' +
+      encodeURIComponent('سیلفی صرف JPG یا PNG میں اپ لوڈ کریں۔'));
+  }
+
+  // اصل فائل فارمیٹ کی جانچ
+  const bytes = new Uint8Array(
+    await file.slice(0, 8).arrayBuffer()
+  );
+
+  const isJpeg =
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff;
+
+  const isPng =
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47;
+
+  const isPdf =
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d;
+
+  const validFormat =
+    (file.type === 'image/jpeg' && isJpeg) ||
+    (file.type === 'image/png' && isPng) ||
+    (file.type === 'application/pdf' && isPdf);
+
+  if (!validFormat) {
+    redirect('/seller/documents?error=' +
+      encodeURIComponent('فائل کا اصل فارمیٹ درست نہیں ہے۔'));
+  }
+
+  // محفوظ فائل نام
+  const safeName = file.name
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(-100);
+
+  const storagePath =
+    `${user.id}/${Date.now()}-${safeName}`;
+
+  // پرائیویٹ Storage میں اپ لوڈ
+  const { error: uploadError } = await supabase.storage
+    .from('seller-verification')
+    .upload(storagePath, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (uploadError) {
+    redirect('/seller/documents?error=' +
+      encodeURIComponent('فائل اپ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔'));
+  }
+
+  // ڈیٹابیس میں ریکارڈ محفوظ
+  const { error: insertError } = await supabase
+    .from('verification_documents')
+    .insert({
+      seller_id: user.id,
+      document_type: documentType,
+      storage_path: storagePath,
+    });
+
+  if (insertError) {
+    // ریکارڈ محفوظ نہ ہو تو اپ لوڈ فائل بھی حذف کریں
+    await supabase.storage
+      .from('seller-verification')
+      .remove([storagePath]);
+
+    redirect('/seller/documents?error=' +
+      encodeURIComponent('دستاویز کا ریکارڈ محفوظ نہیں ہو سکا۔'));
+  }
+
+  redirect('/seller/documents?message=' +
+    encodeURIComponent('دستاویز کامیابی سے اپ لوڈ ہو گئی ہے۔'));
+}
