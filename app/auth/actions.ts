@@ -23,7 +23,21 @@ function validAccuracy(value: string): number | null {
 
   return number;
 }
+function validGpsPair(latitude: string, longitude: string): boolean {
+  if (!latitude || !longitude) return false;
 
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
 async function validCnicImage(
   value: FormDataEntryValue | null
 ): Promise<boolean> {
