@@ -18,7 +18,36 @@ function go(path: string, type: string, message: string): never {
   if (!Number.isFinite(number) || number <= 0) {
     return null;
   }
+async function validCnicImage(value: FormDataEntryValue | null): Promise<boolean> {
+  if (!(value instanceof File)) return false;
 
+  if (value.size === 0 || value.size > 5 * 1024 * 1024) {
+    return false;
+  }
+
+  if (value.type !== 'image/jpeg' && value.type !== 'image/png') {
+    return false;
+  }
+
+  const bytes = new Uint8Array(await value.slice(0, 8).arrayBuffer());
+
+  const isJpeg =
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff;
+
+  const isPng =
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a;
+
+  return value.type === 'image/jpeg' ? isJpeg : isPng;
+}
   return number;
 }
 export async function signUpAction(formData: FormData) {
