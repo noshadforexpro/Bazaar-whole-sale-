@@ -10,6 +10,16 @@ function field(formData: FormData, name: string): string {
 
 function go(path: string, type: string, message: string): never {
   redirect(`${path}?${type}=${encodeURIComponent(message)}`);
+}function validAccuracy(value: string): number | null {
+  if (!value) return null;
+
+  const number = Number(value);
+
+  if (!Number.isFinite(number) || number <= 0) {
+    return null;
+  }
+
+  return number;
 }
 export async function signUpAction(formData: FormData) {
   const fullName = field(formData, 'full_name');
