@@ -1,3 +1,16 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+
+function field(formData: FormData, name: string): string {
+  return String(formData.get(name) ?? '').trim();
+}
+
+function go(path: string, type: string, message: string): never {
+  redirect(`${path}?${type}=${encodeURIComponent(message)}`);
+}
 export async function signUpAction(formData: FormData) {
   const fullName = field(formData, 'full_name');
   const phone = field(formData, 'phone');
