@@ -443,3 +443,24 @@ export async function updatePasswordAction(formData: FormData) {
 
   go('/login', 'message', 'آپ کا پاس ورڈ کامیابی سے تبدیل ہوگیا ہے۔');
 }
+export async function signInAction(formData: FormData) {
+  const email = field(formData, 'email').toLowerCase();
+  const password = String(formData.get('password') ?? '');
+
+  if (!email || !password) {
+    go('/login', 'error', 'ای میل اور پاس ورڈ درج کریں۔');
+  }
+
+  const supabase = await createClient();
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (error) {
+    go('/login', 'error', 'ای میل یا پاس ورڈ درست نہیں ہے۔');
+  }
+
+  redirect('/dashboard');
+}
