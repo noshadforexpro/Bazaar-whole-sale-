@@ -10,7 +10,9 @@ function field(formData: FormData, name: string): string {
 
 function go(path: string, type: string, message: string): never {
   redirect(`${path}?${type}=${encodeURIComponent(message)}`);
-}function validAccuracy(value: string): number | null {
+}
+
+function validAccuracy(value: string): number | null {
   if (!value) return null;
 
   const number = Number(value);
@@ -18,7 +20,13 @@ function go(path: string, type: string, message: string): never {
   if (!Number.isFinite(number) || number <= 0) {
     return null;
   }
-async function validCnicImage(value: FormDataEntryValue | null): Promise<boolean> {
+
+  return number;
+}
+
+async function validCnicImage(
+  value: FormDataEntryValue | null
+): Promise<boolean> {
   if (!(value instanceof File)) return false;
 
   if (value.size === 0 || value.size > 5 * 1024 * 1024) {
@@ -29,7 +37,9 @@ async function validCnicImage(value: FormDataEntryValue | null): Promise<boolean
     return false;
   }
 
-  const bytes = new Uint8Array(await value.slice(0, 8).arrayBuffer());
+  const bytes = new Uint8Array(
+    await value.slice(0, 8).arrayBuffer()
+  );
 
   const isJpeg =
     bytes[0] === 0xff &&
@@ -47,8 +57,6 @@ async function validCnicImage(value: FormDataEntryValue | null): Promise<boolean
     bytes[7] === 0x0a;
 
   return value.type === 'image/jpeg' ? isJpeg : isPng;
-}
-  return number;
 }
 export async function signUpAction(formData: FormData) {
   const fullName = field(formData, 'full_name');
