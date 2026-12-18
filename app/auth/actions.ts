@@ -216,3 +216,97 @@ export async function signUpAction(formData: FormData) {
     'اکاؤنٹ کی تصدیق کے لیے اپنی ای میل چیک کریں۔'
   );
 }
+export async function signOutAction() {
+  const supabase = await createClient();
+
+  await supabase.auth.signOut();
+
+  redirect('/login?message=' + encodeURIComponent('آپ کامیابی سے لاگ آؤٹ ہوگئے۔'));
+}
+
+export async function reviewSellerAction(formData: FormData) {
+  const sellerId = field(formData, 'seller_id');
+  const decision = field(formData, 'decision');
+  const reviewerNote = field(formData, 'reviewer_note');
+
+  const allowedDecisions = [
+    'verified',
+    'rejected',
+    'under_review',
+    'suspended',
+  ];
+
+  if (!sellerId || !allowedDecisions.includes(decision)) {
+    go('/admin', 'error', 'درخواست کی معلومات درست نہیں ہیں۔');
+  }
+
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    go('/login', 'error', 'براہ کرم دوبارہ لاگ اِن کریں۔');
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+
+  if (profileError || profile?.role !== 'admin') {
+    go('/dashboard', 'error', 'آپ کو یہ کارروائی کرنے کی اجازت نہیں ہے۔');
+  }
+
+  const admin = createAdminClient();
+  const now = new Date().toISOString();
+
+  const { error: sellerError } = await admin
+    .from('seller_profiles')
+    .update({
+      verification_status: decision,
+      verified_at: decision === 'verified' ? now : null,
+      verified_by: decision === 'verified' ? user.id : null,
+    })
+    .eq('user_id', sellerId);
+
+  if (sellerError) {
+    go('/admin', 'error', 'سیلر کی تصدیق کی معلومات اپ ڈیٹ نہیں ہو سکیں۔');
+  }
+
+  const { error: documentsError } = await admin
+    .from('verification_documents')
+    .update({
+      review_status: decision,
+      reviewed_by: user.id,
+      reviewed_at: now,
+      reviewer_note: reviewerNote || null,
+    })
+    .eq('seller_id', sellerId);
+
+  if (documentsError) {
+    go('/admin', 'error', 'دستاویزات کی جائزہ معلومات محفوظ نہیں ہو سکیں۔');
+  }
+
+  const { error: auditError } = await admin
+    .from('audit_logs')
+    .insert({
+      actor_id: user.id,
+      action: `seller_${decision}`,
+      entity_type: 'seller',
+      entity_id: sellerId,
+      details: {
+        decision,
+        reviewer_note: reviewerNote || null,
+      },
+    });
+
+  if (auditError) {
+    go('/admin', 'error', 'آڈٹ ریکارڈ محفوظ نہیں ہو سکا۔');
+  }
+
+  go('/admin', 'message', 'سیلر کی درخواست پر کارروائی مکمل ہوگئی ہے۔');
+}
