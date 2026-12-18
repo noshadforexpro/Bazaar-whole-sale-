@@ -384,3 +384,62 @@ export async function reviewSellerAction(formData: FormData) {
 
   go('/admin', 'message', 'سیلر کی درخواست پر کارروائی مکمل ہوگئی ہے۔');
 }
+export async function resetPasswordAction(formData: FormData) {
+  const email = field(formData, 'email').toLowerCase();
+
+  if (!email) {
+    go('/forgot-password', 'error', 'براہ کرم اپنی ای میل درج کریں۔');
+  }
+
+  const supabase = await createClient();
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${process.env.APP_URL}/auth/callback?next=/reset-password`,
+  });
+
+  if (error) {
+    go('/forgot-password', 'error', error.message);
+  }
+
+  go(
+    '/forgot-password',
+    'message',
+    'پاس ورڈ تبدیل کرنے کا لنک آپ کی ای میل پر بھیج دیا گیا ہے۔'
+  );
+}
+
+export async function updatePasswordAction(formData: FormData) {
+  const password = String(formData.get('password') ?? '');
+  const confirmPassword = String(formData.get('confirm_password') ?? '');
+
+  if (password.length < 8) {
+    go('/reset-password', 'error', 'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔');
+  }
+
+  if (password !== confirmPassword) {
+    go('/reset-password', 'error', 'دونوں پاس ورڈ ایک جیسے نہیں ہیں۔');
+  }
+
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    go('/login', 'error', 'پاس ورڈ تبدیل کرنے کے لیے دوبارہ لنک حاصل کریں۔');
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password,
+  });
+
+  if (error) {
+    go('/reset-password', 'error', error.message);
+  }
+
+  await supabase.auth.signOut();
+
+  go('/login', 'message', 'آپ کا پاس ورڈ کامیابی سے تبدیل ہوگیا ہے۔');
+}
