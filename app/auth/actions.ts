@@ -617,3 +617,133 @@ export async function uploadVerificationDocumentAction(formData: FormData) {
   redirect('/seller/documents?message=' +
     encodeURIComponent('دستاویز کامیابی سے اپ لوڈ ہو گئی ہے۔'));
 }
+export async function reviewRepresentativeAction(formData: FormData) {
+  const representativeId = field(formData, 'representative_id');
+  const decision = field(formData, 'decision');
+  const reviewerNote = field(formData, 'reviewer_note');
+
+  if (
+    !representativeId ||
+    !['approved', 'rejected'].includes(decision)
+  ) {
+    go(
+      '/admin/representatives',
+      'error',
+      'درخواست کی معلومات درست نہیں ہیں۔'
+    );
+  }
+
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    go('/login', 'error', 'براہ کرم دوبارہ لاگ اِن کریں۔');
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+
+  if (profileError || profile?.role !== 'admin') {
+    go(
+      '/dashboard',
+      'error',
+      'آپ کو یہ کارروائی کرنے کی اجازت نہیں ہے۔'
+    );
+  }
+
+  const admin = createAdminClient();
+  const now = new Date().toISOString();
+
+  const { data: application, error: applicationError } = await admin
+    .from('representative_applications')
+    .select('user_id, status')
+    .eq('user_id', representativeId)
+    .maybeSingle();
+
+  if (applicationError || !application) {
+    go(
+      '/admin/representatives',
+      'error',
+      'نمائندے کی درخواست نہیں ملی۔'
+    );
+  }
+
+  if (application.status !== 'pending') {
+    go(
+      '/admin/representatives',
+      'error',
+      'اس درخواست پر پہلے ہی کارروائی ہو چکی ہے۔'
+    );
+  }
+
+  if (decision === 'approved') {
+    const { error: roleError } = await admin
+      .from('profiles')
+      .update({ role: 'representative' })
+      .eq('id', representativeId);
+
+    if (roleError) {
+      go(
+        '/admin/representatives',
+        'error',
+        'نمائندے کا اکاؤنٹ فعال نہیں ہو سکا۔'
+      );
+    }
+  }
+
+  const { error: updateError } = await admin
+    .from('representative_applications')
+    .update({
+      status: decision,
+      reviewed_by: user.id,
+      reviewed_at: now,
+      reviewer_note: reviewerNote || null,
+      updated_at: now,
+    })
+    .eq('user_id', representativeId)
+    .eq('status', 'pending');
+
+  if (updateError) {
+    go(
+      '/admin/representatives',
+      'error',
+      'درخواست کا اسٹیٹس محفوظ نہیں ہو سکا۔'
+    );
+  }
+
+  const { error: auditError } = await admin
+    .from('audit_logs')
+    .insert({
+      actor_id: user.id,
+      action: `representative_${decision}`,
+      entity_type: 'representative',
+      entity_id: representativeId,
+      details: {
+        decision,
+        reviewer_note: reviewerNote || null,
+      },
+    });
+
+  if (auditError) {
+    go(
+      '/admin/representatives',
+      'error',
+      'آڈٹ ریکارڈ محفوظ نہیں ہو سکا۔'
+    );
+  }
+
+  go(
+    '/admin/representatives',
+    'message',
+    decision === 'approved'
+      ? 'نمائندے کی درخواست منظور ہوگئی ہے۔'
+      : 'نمائندے کی درخواست مسترد ہوگئی ہے۔'
+  );
+}
