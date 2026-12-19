@@ -340,13 +340,34 @@ export default function SignupPage() {
             />
           </label>
 
-          <label>
-            اکاؤنٹ کی قسم *
-            <select name="role" required defaultValue="buyer">
-              <option value="buyer">بائر — ہول سیل مال خریدنا ہے</option>
-              <option value="seller">سیلر — ہول سیل مال فروخت کرنا ہے</option>
-            </select>
-          </label>
+         <label>
+  اکاؤنٹ کی قسم *
+  <select
+    name="role"
+    required
+    value={role}
+    onChange={(e) =>
+      setRole(
+        e.target.value as
+          | 'buyer'
+          | 'seller'
+          | 'representative'
+      )
+    }
+  >
+    <option value="buyer">
+      بائر — ہول سیل مال خریدنا ہے
+    </option>
+
+    <option value="seller">
+      سیلر — ہول سیل مال فروخت کرنا ہے
+    </option>
+
+    <option value="representative">
+      نمائندہ — بازار کے لیے کام کرنا ہے
+    </option>
+  </select>
+</label>
 
           <label>
             شہر
@@ -370,7 +391,70 @@ export default function SignupPage() {
               ))}
             </select>
           </label>
+{role === 'representative' && (
+  <fieldset
+    style={{
+      border: '1px solid var(--line)',
+      borderRadius: 12,
+      padding: 14,
+      display: 'grid',
+      gap: 12,
+    }}
+  >
+    <legend style={{ fontWeight: 700, padding: '0 8px' }}>
+      بازار کے نمائندے کی معلومات
+    </legend>
 
+    <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
+      نمائندے کی رجسٹریشن ایڈمن کی منظوری سے مشروط ہے۔
+      شناختی کارڈ کی معلومات نجی رکھی جائیں گی۔
+    </p>
+
+    <label>
+      شناختی کارڈ نمبر (13 ہندسے) *
+      <input
+        name="cnic_number"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]{13}"
+        minLength={13}
+        maxLength={13}
+        placeholder="3520212345671"
+        required
+        dir="ltr"
+      />
+    </label>
+
+    <label>
+      شناختی کارڈ کا فرنٹ حصہ *
+      <input
+        type="file"
+        name="cnic_front"
+        accept="image/jpeg,image/png"
+        required
+      />
+    </label>
+
+    <label>
+      شناختی کارڈ کا بیک حصہ *
+      <input
+        type="file"
+        name="cnic_back"
+        accept="image/jpeg,image/png"
+        required
+      />
+    </label>
+
+    <p style={{ color: 'var(--muted)', fontSize: 12 }}>
+      دونوں تصاویر JPG یا PNG میں ہوں اور ہر تصویر کا
+      سائز 5MB سے زیادہ نہ ہو۔
+    </p>
+
+    <p style={{ color: '#b45309', fontWeight: 600 }}>
+      نوٹ: ایڈمن کی منظوری تک نمائندے کا اکاؤنٹ زیرِ انتظار رہے گا۔
+    </p>
+  </fieldset>
+)}
           <fieldset
             style={{
               border: '1px solid var(--line)',
