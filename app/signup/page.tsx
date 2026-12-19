@@ -165,6 +165,9 @@ function BusinessMap({
 }
 
 export default function SignupPage() {
+  const [role, setRole] = useState<
+  'buyer' | 'seller' | 'representative'
+>('buyer');
   const [error, setError] = useState('');
 
   const [registrationLocation, setRegistrationLocation] =
