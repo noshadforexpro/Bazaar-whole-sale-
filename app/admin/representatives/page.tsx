@@ -59,20 +59,39 @@ export default async function RepresentativesAdminPage() {
     );
   }
 
-  const userIds = (applications ?? []).map(
-    (application) => application.user_id
-  );
+const userIds = (applications ?? []).map(
+  (application) => application.user_id
+);
 
-  const { data: profiles } = userIds.length
-    ? await admin
-        .from('profiles')
-        .select('id, full_name, phone')
-        .in('id', userIds)
-    : { data: [] };
+const { data: profiles } = userIds.length
+  ? await admin
+      .from('profiles')
+      .select('id, full_name, phone')
+      .in('id', userIds)
+  : { data: [] };
 
-  const profileMap = new Map(
-    (profiles ?? []).map((item) => [item.id, item])
-  );
+const savedProfiles = new Map(
+  (profiles ?? []).map((item) => [item.id, item])
+);
+
+const people = await Promise.all(
+  userIds.map(async (id) => {
+    const { data } = await admin.auth.admin.getUserById(id);
+
+    const metadata = data.user?.user_metadata ?? {};
+    const saved = savedProfiles.get(id);
+
+    return [
+      id,
+      {
+        full_name: metadata.full_name || saved?.full_name || '',
+        phone: metadata.phone || saved?.phone || '',
+      },
+    ] as const;
+  })
+);
+
+const profileMap = new Map(people); 
 
   const pendingCount = (applications ?? []).filter(
     (item) => item.status === 'pending'
