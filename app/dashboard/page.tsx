@@ -48,12 +48,11 @@ export default async function DashboardPage({
     );
   }
 
-  // نمائندے کی اپنی درخواست کا اسٹیٹس حاصل کریں۔
   const admin = createAdminClient();
 
   const { data: representativeApplication } = await admin
     .from('representative_applications')
-    .select('city,status,created_at')
+    .select('city,status,created_at,referral_code')
     .eq('user_id', user.id)
     .maybeSingle();
 
@@ -77,6 +76,18 @@ export default async function DashboardPage({
 
   const representativeStatus =
     representativeApplication?.status;
+
+  const referralCode =
+    representativeApplication?.referral_code;
+
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    'https://bazaar-whole-sale.vercel.app'
+  ).replace(/\/+$/, '');
+
+  const referralLink = referralCode
+    ? `${siteUrl}/signup?ref=${encodeURIComponent(referralCode)}`
+    : '';
 
   return (
     <main className="wrap" style={{ padding: '35px 0 70px' }}>
@@ -169,10 +180,68 @@ export default async function DashboardPage({
                 </p>
 
                 <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
-                  آپ بازار کے نمائندے ہیں۔ خریداروں اور سیلرز کی
-                  رجسٹریشن اور کمیشن کا نظام اگلے مراحل میں یہاں
-                  شامل کیا جائے گا۔
+                  آپ بازار کے نمائندے ہیں۔ اب آپ اپنا ریفرل لنک
+                  خریداروں اور سیلرز کو بھیج سکتے ہیں۔
                 </p>
+
+                {referralCode && referralLink ? (
+                  <div style={{
+                    background: '#fff',
+                    border: '1px solid #cce5d2',
+                    borderRadius: 10,
+                    padding: 16,
+                    marginTop: 16
+                  }}>
+                    <h3 style={{ marginTop: 0 }}>
+                      آپ کا مستقل ریفرل کوڈ
+                    </h3>
+
+                    <p dir="ltr" style={{
+                      fontWeight: 'bold',
+                      fontSize: 18,
+                      wordBreak: 'break-all'
+                    }}>
+                      {referralCode}
+                    </p>
+
+                    <h3>آپ کا رجسٹریشن لنک</h3>
+
+                    <p dir="ltr" style={{
+                      wordBreak: 'break-all',
+                      background: '#f5f7f5',
+                      padding: 12,
+                      borderRadius: 8
+                    }}>
+                      {referralLink}
+                    </p>
+
+                    <p style={{
+                      color: 'var(--muted)',
+                      lineHeight: 1.8
+                    }}>
+                      اس لنک کو کاپی کرکے خریدار یا سیلر کو WhatsApp
+                      پر بھیجیں۔ لنک کھولنے پر آپ کا ریفرل کوڈ
+                      رجسٹریشن فارم میں خود درج ہو جائے گا۔
+                    </p>
+
+                    <Link
+                      className="primary"
+                      href={`/signup?ref=${encodeURIComponent(referralCode)}`}
+                    >
+                      اپنا رجسٹریشن لنک کھولیں
+                    </Link>
+                  </div>
+                ) : (
+                  <p style={{
+                    color: '#b7791f',
+                    background: '#fff8e8',
+                    padding: 12,
+                    borderRadius: 8
+                  }}>
+                    آپ کا ریفرل کوڈ ابھی دستیاب نہیں ہے۔
+                    انتظامیہ سے رابطہ کریں۔
+                  </p>
+                )}
               </div>
             )}
 
