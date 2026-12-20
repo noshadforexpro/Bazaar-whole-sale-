@@ -169,7 +169,9 @@ export default function SignupPage() {
   'buyer' | 'seller' | 'representative'
 >('buyer');
   const [error, setError] = useState('');
-
+  
+const [referralCode, setReferralCode] = useState('');
+  
   const [registrationLocation, setRegistrationLocation] =
     useState<LocationData | null>(null);
 
@@ -191,7 +193,11 @@ export default function SignupPage() {
     const params = new URLSearchParams(window.location.search);
     setError(params.get('error') || '');
   }, []);
-
+  
+setReferralCode(
+  (params.get('ref') || '').toUpperCase()
+);
+  
   function captureLocation(type: 'registration' | 'business') {
     if (!navigator.geolocation) {
       const msg = 'آپ کے براؤزر میں GPS کی سہولت دستیاب نہیں۔';
@@ -394,6 +400,25 @@ export default function SignupPage() {
               ))}
             </select>
           </label>
+         {(role === 'buyer' || role === 'seller') && (
+  <label>
+    نمائندے کا ریفرل کوڈ (اگر موجود ہو)
+    <input
+      name="referral_code"
+      type="text"
+      value={referralCode}
+      onChange={(e) =>
+        setReferralCode(e.target.value.toUpperCase().trim())
+      }
+      placeholder="مثلاً BAZ-REP-XXXXXXXXXXXX"
+      maxLength={30}
+      dir="ltr"
+    />
+    <small style={{ color: 'var(--muted)' }}>
+      اگر نمائندے کے لنک سے آئے ہیں تو یہ کوڈ خود درج ہوجائے گا۔
+    </small>
+  </label>
+)} 
 {role === 'representative' && (
   <fieldset
     style={{
