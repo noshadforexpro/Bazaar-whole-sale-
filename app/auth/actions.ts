@@ -79,7 +79,7 @@ export async function signUpAction(formData: FormData) {
   const password = String(formData.get('password') ?? '');
   const role = field(formData, 'role');
   const city = field(formData, 'city');
-
+const referralCode = field(formData, 'referral_code').toUpperCase();
   const businessName = field(formData, 'business_name');
   const businessType = field(formData, 'business_type');
   const address = field(formData, 'address');
@@ -149,7 +149,36 @@ export async function signUpAction(formData: FormData) {
   ) {
     go('/signup', 'error', 'نقشے پر دکان یا گودام کا پن منتخب کریں۔');
   }
+let referralRepresentativeId: string | null = null;
 
+if (role === 'representative' && referralCode) {
+  go('/signup', 'error', 'نمائندے کی رجسٹریشن میں ریفرل کوڈ استعمال نہیں کیا جا سکتا۔');
+}
+
+if (
+  (role === 'buyer' || role === 'seller') &&
+  referralCode
+) {
+  const referralAdmin = createAdminClient();
+
+  const { data: representative, error: referralError } =
+    await referralAdmin
+      .from('representative_applications')
+      .select('user_id')
+      .eq('referral_code', referralCode)
+      .eq('status', 'approved')
+      .maybeSingle();
+
+  if (referralError || !representative) {
+    go(
+      '/signup',
+      'error',
+      'ریفرل کوڈ درست نہیں یا نمائندہ منظور شدہ نہیں ہے۔'
+    );
+  }
+
+  referralRepresentativeId = representative.user_id;
+}
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signUp({
@@ -191,7 +220,32 @@ export async function signUpAction(formData: FormData) {
   if (!data.user) {
     go('/signup', 'error', 'اکاؤنٹ نہیں بن سکا۔ دوبارہ کوشش کریں۔');
   }
+// خریدار یا سیلر کا ریفرل صرف ایک مرتبہ محفوظ کریں۔
+if (
+  referralRepresentativeId &&
+  (role === 'buyer' || role === 'seller')
+) {
+  const referralAdmin = createAdminClient();
 
+  const { error: attributionError } = await referralAdmin
+    .from('referral_attributions')
+    .insert({
+      user_id: data.user.id,
+      representative_id: referralRepresentativeId,
+      referred_role: role,
+      referral_code: referralCode,
+    });
+
+  if (attributionError) {
+    await referralAdmin.auth.admin.deleteUser(data.user.id);
+
+    go(
+      '/signup',
+      'error',
+      'ریفرل ریکارڈ محفوظ نہیں ہوسکا۔ براہ کرم دوبارہ کوشش کریں۔'
+    );
+  }
+}
   // نمائندے کی درخواست اور CNIC تصاویر محفوظ کریں۔
   if (role === 'representative') {
     const admin = createAdminClient();
