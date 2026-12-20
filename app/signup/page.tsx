@@ -189,14 +189,15 @@ const [referralCode, setReferralCode] = useState('');
     setBusinessPin(location);
   }, []);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setError(params.get('error') || '');
-  }, []);
-  
-setReferralCode(
-  (params.get('ref') || '').toUpperCase()
-);
+ useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+
+  setError(params.get('error') || '');
+
+  setReferralCode(
+    (params.get('ref') || '').toUpperCase()
+  );
+}, []);
   
   function captureLocation(type: 'registration' | 'business') {
     if (!navigator.geolocation) {
