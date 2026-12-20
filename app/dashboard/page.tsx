@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { signOutAction } from '@/app/auth/actions';
 
 export default async function DashboardPage({
@@ -12,8 +13,10 @@ export default async function DashboardPage({
 
   const supabase = await createClient();
 
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
 
   if (authError || !user) redirect('/login');
 
@@ -41,10 +44,24 @@ export default async function DashboardPage({
       <main className="wrap" style={{ padding: 40 }}>
         <h2>Profile Not Found</h2>
         <p>آپ کا پروفائل نہیں ملا۔</p>
-        <p>User ID: {user.id}</p>
       </main>
     );
   }
+
+  // نمائندے کی اپنی درخواست کا اسٹیٹس حاصل کریں۔
+  const admin = createAdminClient();
+
+  const { data: representativeApplication } = await admin
+    .from('representative_applications')
+    .select('city,status,created_at')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  const isRepresentative =
+    profile.role === 'representative';
+
+  const isRepresentativeApplication =
+    !!representativeApplication;
 
   const { data: seller, error: sellerError } =
     profile.role === 'seller'
@@ -57,6 +74,9 @@ export default async function DashboardPage({
 
   const isVerified =
     seller?.verification_status === 'verified';
+
+  const representativeStatus =
+    representativeApplication?.status;
 
   return (
     <main className="wrap" style={{ padding: '35px 0 70px' }}>
@@ -73,13 +93,18 @@ export default async function DashboardPage({
         </h1>
 
         <p style={{ color: 'var(--muted)' }}>
-          اکاؤنٹ: {profile.role === 'seller'
-            ? 'سیلر'
-            : profile.role === 'admin'
-              ? 'ایڈمن'
-              : 'بائر'}
+          اکاؤنٹ:{' '}
+          {isRepresentative
+            ? 'نمائندہ'
+            : isRepresentativeApplication
+              ? 'نمائندہ درخواست گزار'
+              : profile.role === 'seller'
+                ? 'سیلر'
+                : profile.role === 'admin'
+                  ? 'ایڈمن'
+                  : 'بائر'}
           {' · '}
-          شہر: {profile.city || 'درج نہیں'}
+          شہر: {representativeApplication?.city || profile.city || 'درج نہیں'}
         </p>
 
         {error && (
@@ -93,89 +118,173 @@ export default async function DashboardPage({
           </p>
         )}
 
+        {/* Representative Dashboard */}
+        {(isRepresentative || isRepresentativeApplication) && (
+          <div style={{
+            padding: 20,
+            background: '#f0f8f2',
+            border: '1px solid #cce5d2',
+            borderRadius: 12,
+            margin: '18px 0'
+          }}>
+            <h2 style={{ marginTop: 0 }}>
+              نمائندہ ڈیش بورڈ
+            </h2>
+
+            <p>
+              <strong>شہر:</strong>{' '}
+              {representativeApplication?.city || profile.city || 'درج نہیں'}
+            </p>
+
+            <p>
+              <strong>درخواست کا اسٹیٹس:</strong>{' '}
+              <span style={{
+                fontWeight: 'bold',
+                color:
+                  representativeStatus === 'approved'
+                    ? '#16803c'
+                    : representativeStatus === 'rejected'
+                      ? '#c62828'
+                      : representativeStatus === 'suspended'
+                        ? '#c62828'
+                        : '#b7791f'
+              }}>
+                {representativeStatus === 'approved'
+                  ? 'منظور شدہ'
+                  : representativeStatus === 'rejected'
+                    ? 'مسترد'
+                    : representativeStatus === 'suspended'
+                      ? 'معطل'
+                      : 'زیرِ التوا'}
+              </span>
+            </p>
+
+            {isRepresentative && (
+              <div>
+                <p style={{
+                  color: '#16803c',
+                  fontWeight: 'bold'
+                }}>
+                  مبارک ہو! آپ کا نمائندہ اکاؤنٹ منظور ہو چکا ہے۔
+                </p>
+
+                <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
+                  آپ بازار کے نمائندے ہیں۔ خریداروں اور سیلرز کی
+                  رجسٹریشن اور کمیشن کا نظام اگلے مراحل میں یہاں
+                  شامل کیا جائے گا۔
+                </p>
+              </div>
+            )}
+
+            {representativeStatus === 'pending' && (
+              <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
+                آپ کی درخواست ایڈمن کے جائزے میں ہے۔
+                منظوری ملنے کے بعد نمائندے کا اکاؤنٹ فعال ہوگا۔
+              </p>
+            )}
+
+            {representativeStatus === 'rejected' && (
+              <p style={{ color: '#c62828' }}>
+                آپ کی درخواست مسترد ہوگئی ہے۔ مزید معلومات کے لیے
+                بازار انتظامیہ سے رابطہ کریں۔
+              </p>
+            )}
+
+            {representativeStatus === 'suspended' && (
+              <p style={{ color: '#c62828' }}>
+                آپ کا نمائندہ اکاؤنٹ فی الحال معطل ہے۔
+                بازار انتظامیہ سے رابطہ کریں۔
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Seller Dashboard */}
         {profile.role === 'seller' && (
-  <div style={{
-    padding: 16,
-    background: '#f3f8f4',
-    borderRadius: 12,
-    margin: '18px 0'
-  }}>
-    <b>{seller?.business_name || 'کاروباری پروفائل'}</b>
+          <div style={{
+            padding: 16,
+            background: '#f3f8f4',
+            borderRadius: 12,
+            margin: '18px 0'
+          }}>
+            <b>{seller?.business_name || 'کاروباری پروفائل'}</b>
 
-    <p>
-      ویریفکیشن اسٹیٹس:{' '}
-      <strong>
-        {seller?.verification_status || 'زیرِ التوا'}
-      </strong>
-    </p>
+            <p>
+              ویریفکیشن اسٹیٹس:{' '}
+              <strong>
+                {seller?.verification_status || 'زیرِ التوا'}
+              </strong>
+            </p>
 
-    {sellerError && (
-      <p>Seller Profile Error: {sellerError.message}</p>
-    )}
+            {sellerError && (
+              <p>Seller Profile Error: {sellerError.message}</p>
+            )}
 
-    <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
-      منظوری سے پہلے مصنوعات عوامی کیٹلاگ میں نظر نہیں آئیں گی۔
-      ایڈمن ضرورت کے مطابق مزید دستاویزات مانگ سکتا ہے۔
-    </p>
+            <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
+              منظوری سے پہلے مصنوعات عوامی کیٹلاگ میں نظر نہیں آئیں گی۔
+              ایڈمن ضرورت کے مطابق مزید دستاویزات مانگ سکتا ہے۔
+            </p>
 
-    <p>
-      <Link className="primary" href="/seller/documents">
-        ویریفکیشن دستاویزات جمع کریں
-      </Link>
-    </p>
+            <p>
+              <Link className="primary" href="/seller/documents">
+                ویریفکیشن دستاویزات جمع کریں
+              </Link>
+            </p>
 
-    {isVerified && (
-      <div style={{
-        display: 'flex',
-        gap: 12,
-        flexWrap: 'wrap',
-        marginTop: 16
-      }}>
-        <Link className="primary" href="/seller/products">
-          میری مصنوعات
-        </Link>
+            {isVerified && (
+              <div style={{
+                display: 'flex',
+                gap: 12,
+                flexWrap: 'wrap',
+                marginTop: 16
+              }}>
+                <Link className="primary" href="/seller/products">
+                  میری مصنوعات
+                </Link>
 
-        <Link className="primary" href="/seller/orders">
-          میرے آرڈرز
-        </Link>
-      </div>
-    )}
-  </div>
-)}
+                <Link className="primary" href="/seller/orders">
+                  میرے آرڈرز
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
 
-     {profile.role === 'admin' && (
-  <div style={{
-    display: 'flex',
-    gap: 12,
-    flexWrap: 'wrap',
-    marginTop: 20
-  }}>
-    <Link className="primary" href="/admin">
-      ایڈمن ویریفکیشن پینل
-    </Link>
+        {/* Admin Dashboard */}
+        {profile.role === 'admin' && (
+          <div style={{
+            display: 'flex',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginTop: 20
+          }}>
+            <Link className="primary" href="/admin">
+              ایڈمن ویریفکیشن پینل
+            </Link>
 
-    <Link className="primary" href="/admin/orders">
-      آرڈرز مینجمنٹ
-    </Link>
-  </div>
-)}
+            <Link className="primary" href="/admin/orders">
+              آرڈرز مینجمنٹ
+            </Link>
+          </div>
+        )}
 
-      {profile.role === 'buyer' && (
-  <div style={{
-    display: 'flex',
-    gap: 12,
-    flexWrap: 'wrap',
-    marginTop: 20
-  }}>
-    <Link className="primary" href="/">
-      ہول سیل مصنوعات دیکھیں
-    </Link>
+        {/* Buyer Dashboard */}
+        {profile.role === 'buyer' && !isRepresentativeApplication && (
+          <div style={{
+            display: 'flex',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginTop: 20
+          }}>
+            <Link className="primary" href="/">
+              ہول سیل مصنوعات دیکھیں
+            </Link>
 
-    <Link className="primary" href="/orders">
-      میرے آرڈرز
-    </Link>
-  </div>
-)} 
+            <Link className="primary" href="/orders">
+              میرے آرڈرز
+            </Link>
+          </div>
+        )}
 
         <form action={signOutAction} style={{ marginTop: 20 }}>
           <button className="outline" type="submit">
