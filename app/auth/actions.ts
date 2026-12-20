@@ -663,7 +663,7 @@ export async function reviewRepresentativeAction(formData: FormData) {
 
   const { data: application, error: applicationError } = await admin
     .from('representative_applications')
-    .select('user_id, status')
+    .select('user_id, status, referral_code')
     .eq('user_id', representativeId)
     .maybeSingle();
 
@@ -682,6 +682,11 @@ export async function reviewRepresentativeAction(formData: FormData) {
       'اس درخواست پر پہلے ہی کارروائی ہو چکی ہے۔'
     );
   }
+
+  const referralCode =
+    decision === 'approved'
+      ? `BAZ-REP-${representativeId.replace(/-/g, '').slice(0, 12).toUpperCase()}`
+      : null;
 
   if (decision === 'approved') {
     const { error: roleError } = await admin
@@ -702,6 +707,7 @@ export async function reviewRepresentativeAction(formData: FormData) {
     .from('representative_applications')
     .update({
       status: decision,
+      referral_code: referralCode,
       reviewed_by: user.id,
       reviewed_at: now,
       reviewer_note: reviewerNote || null,
@@ -728,6 +734,7 @@ export async function reviewRepresentativeAction(formData: FormData) {
       details: {
         decision,
         reviewer_note: reviewerNote || null,
+        referral_code: referralCode,
       },
     });
 
@@ -743,7 +750,7 @@ export async function reviewRepresentativeAction(formData: FormData) {
     '/admin/representatives',
     'message',
     decision === 'approved'
-      ? 'نمائندے کی درخواست منظور ہوگئی ہے۔'
+      ? 'نمائندے کی درخواست منظور ہوگئی ہے۔ ریفرل کوڈ بھی بن گیا ہے۔'
       : 'نمائندے کی درخواست مسترد ہوگئی ہے۔'
   );
 }
