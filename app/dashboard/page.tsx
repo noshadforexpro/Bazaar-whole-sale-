@@ -88,7 +88,17 @@ export default async function DashboardPage({
   const referralLink = referralCode
     ? `${siteUrl}/signup?ref=${encodeURIComponent(referralCode)}`
     : '';
+const whatsappMessage = referralLink
+  ? `السلام علیکم! بازار پاکستان ہول سیل مارکیٹ میں خریدار یا سیلر کے طور پر رجسٹریشن کے لیے میرا لنک کھولیں:\n${referralLink}`
+  : '';
 
+const whatsappShareUrl = referralLink
+  ? `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`
+  : '';
+
+const qrCodeUrl = referralLink
+  ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(referralLink)}`
+  : '';
   return (
     <main className="wrap" style={{ padding: '35px 0 70px' }}>
       <section style={{
@@ -224,12 +234,74 @@ export default async function DashboardPage({
                       رجسٹریشن فارم میں خود درج ہو جائے گا۔
                     </p>
 
-                    <Link
-                      className="primary"
-                      href={`/signup?ref=${encodeURIComponent(referralCode)}`}
-                    >
-                      اپنا رجسٹریشن لنک کھولیں
-                    </Link>
+                   <div style={{
+  display: 'flex',
+  gap: 12,
+  flexWrap: 'wrap',
+  marginTop: 16
+}}>
+  <a
+    href={whatsappShareUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="primary"
+    style={{
+      background: '#16803c',
+      color: '#fff',
+      padding: '12px 18px',
+      borderRadius: 8,
+      textDecoration: 'none',
+      fontWeight: 'bold'
+    }}
+  >
+    <span>WhatsApp پر شیئر کریں</span>
+  </a>
+
+  <Link
+    className="primary"
+    href={`/signup?ref=${encodeURIComponent(referralCode)}`}
+  >
+    اپنا رجسٹریشن لنک کھولیں
+  </Link>
+</div>
+
+<div style={{
+  background: '#fff',
+  border: '1px solid #cce5d2',
+  borderRadius: 12,
+  padding: 18,
+  marginTop: 20,
+  textAlign: 'center'
+}}>
+  <h3>آپ کا نمائندہ QR کوڈ</h3>
+
+  <p style={{ color: 'var(--muted)' }}>
+    خریدار اور سیلر اسے اسکین کرکے رجسٹریشن کر سکتے ہیں۔
+  </p>
+
+  <img
+    src={qrCodeUrl}
+    alt="نمائندے کا رجسٹریشن QR کوڈ"
+    width={240}
+    height={240}
+    style={{
+      display: 'block',
+      width: 240,
+      height: 240,
+      maxWidth: '100%',
+      margin: '15px auto',
+      border: '1px solid #eee',
+      borderRadius: 8
+    }}
+  />
+
+  <p style={{
+    fontSize: 13,
+    color: 'var(--muted)'
+  }}>
+    یہ QR کوڈ آپ کے مستقل ریفرل لنک سے منسلک ہے۔
+  </p>
+</div>
                   </div>
                 ) : (
                   <p style={{
