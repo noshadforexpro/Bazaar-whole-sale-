@@ -347,10 +347,27 @@ const qrCodeUrl = referralLink
   </h3>
 
   {referralListError || referredProfilesError ? (
-    <p style={{ color: '#c62828' }}>
-      رجسٹریشن کی فہرست حاصل نہیں ہو سکی۔ براہ کرم انتظامیہ سے رابطہ کریں۔
-    </p>
-  ) : (
+  <div style={{
+    color: '#c62828',
+    background: '#fff0ed',
+    padding: 12,
+    borderRadius: 8
+  }}>
+    <p>رجسٹریشن کی فہرست حاصل کرنے میں خرابی:</p>
+
+    {referralListError && (
+      <p dir="ltr">
+        Referral Error: {referralListError.message}
+      </p>
+    )}
+
+    {referredProfilesError && (
+      <p dir="ltr">
+        Profile Error: {referredProfilesError.message}
+      </p>
+    )}
+  </div>
+) : (
     <>
       <div style={{
         display: 'flex',
