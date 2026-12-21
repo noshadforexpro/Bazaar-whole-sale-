@@ -155,7 +155,17 @@ export default async function NewProductPage({
             </label>
 
             <label>
-              فی اکائی قیمت (روپے) *
+             فیکٹری کی اصل فی اکائی قیمت (روپے) *
+              <p style={{
+  background: '#eef7ff',
+  padding: 12,
+  borderRadius: 8,
+  lineHeight: 1.8
+}}>
+  فیکٹری یا ہول سیلر کی اصل قیمت درج کریں۔
+  بازار اس قیمت پر خودکار طور پر 10% سروس مارجن شامل کرے گا۔
+  آپ اس میں اپنا مارجن شامل نہ کریں۔
+</p>
               <input
                 name="price_rupees"
                 type="number"
