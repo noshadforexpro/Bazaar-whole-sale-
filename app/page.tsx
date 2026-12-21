@@ -93,7 +93,7 @@ export default async function HomePage() {
         category: categoryMap.get(product.category_id)!,
         city: product.city || '',
         seller: seller.business_name || 'تصدیق شدہ سیلر',
-        price: Number(product.price_paisa) / 100,
+        price: Math.round(Number(product.price_paisa) * 1.10) / 100,
         moq: product.min_order_qty,
         unit: product.unit,
         verified: true,
