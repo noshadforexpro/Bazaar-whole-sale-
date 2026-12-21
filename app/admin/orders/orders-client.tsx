@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import OrdersClient from './orders-client.tsx';
+import OrdersClient from './orders-client';
 
 export default async function AdminOrdersPage() {
   const supabase = await createClient();
