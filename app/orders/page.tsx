@@ -58,9 +58,7 @@ async function respondToDeliveryAction(formData: FormData) {
   );
 
   if (error) {
-    redirect(
-      `/orders?error=${encodeURIComponent(error.message)}`
-    );
+    redirect(`/orders?error=${encodeURIComponent(error.message)}`);
   }
 
   redirect(
@@ -95,6 +93,8 @@ export default async function MyOrdersPage({
       order_number,
       status,
       subtotal_paisa,
+      base_subtotal_paisa,
+      service_margin_paisa,
       buyer_commission_paisa,
       shipping_paisa,
       total_paisa,
@@ -208,158 +208,188 @@ export default async function MyOrdersPage({
           <Link href="/">ہول سیل مصنوعات دیکھیں</Link>
         </div>
       ) : (
-        orders.map(order => (
-          <section
-            key={order.id}
-            style={{
-              border: '1px solid #ddd',
-              borderRadius: 12,
-              padding: 20,
-              marginTop: 20,
-            }}
-          >
-            <h3>آرڈر نمبر: {order.order_number}</h3>
+        orders.map(order => {
+          const isNewPricing =
+            Number(order.base_subtotal_paisa || 0) > 0;
 
-            <p>
-              حالت:{' '}
-              <strong>
-                {statusLabels[order.status] || order.status}
-              </strong>
-            </p>
+          const factoryPrice = isNewPricing
+            ? Number(order.base_subtotal_paisa)
+            : Number(order.subtotal_paisa);
 
-            <p>شہر: {order.shipping_city}</p>
+          const serviceMargin = isNewPricing
+            ? Number(order.service_margin_paisa || 0)
+            : 0;
 
-            <hr />
+          const oldBuyerCommission = isNewPricing
+            ? 0
+            : Number(order.buyer_commission_paisa || 0);
 
-            {(itemsByOrder[order.id] || []).map((item, index) => (
-              <div key={index}>
-                <p>پروڈکٹ: {item.product_name_snapshot}</p>
-                <p>مقدار: {item.quantity}</p>
-                <p>فی یونٹ قیمت: {money(item.unit_price_paisa)}</p>
-                <p>کل قیمت: {money(item.line_total_paisa)}</p>
-              </div>
-            ))}
+          return (
+            <section
+              key={order.id}
+              style={{
+                border: '1px solid #ddd',
+                borderRadius: 12,
+                padding: 20,
+                marginTop: 20,
+              }}
+            >
+              <h3>آرڈر نمبر: {order.order_number}</h3>
 
-            <hr />
+              <p>
+                حالت:{' '}
+                <strong>
+                  {statusLabels[order.status] || order.status}
+                </strong>
+              </p>
 
-            <p>
-              اصل پروڈکٹ کی قیمت: {money(order.subtotal_paisa)}
-            </p>
+              <p>شہر: {order.shipping_city}</p>
 
-            <p>
-              خریدار کا 2.5% سروس کمیشن:{' '}
-              {money(order.buyer_commission_paisa)}
-            </p>
+              <hr />
 
-            <p>
-              ڈیلیوری چارجز: {money(order.shipping_paisa)}
-            </p>
+              {(itemsByOrder[order.id] || []).map((item, index) => (
+                <div key={index}>
+                  <p>پروڈکٹ: {item.product_name_snapshot}</p>
+                  <p>مقدار: {item.quantity}</p>
+                  <p>فی یونٹ قیمت: {money(item.unit_price_paisa)}</p>
+                  <p>کل پروڈکٹ قیمت: {money(item.line_total_paisa)}</p>
+                </div>
+              ))}
 
-            <h2>
-              کل قابلِ ادائیگی: {money(order.total_paisa)}
-            </h2>
+              <hr />
 
-            {order.status === 'awaiting_buyer_approval' && (
-              <div style={{
-                background: '#f3f8f4',
-                padding: 16,
-                borderRadius: 10,
-                marginTop: 18
-              }}>
-                <h3>سیلر نے ڈیلیوری چارجز درج کر دیے ہیں۔</h3>
+              <p>
+                فیکٹری کی اصل قیمت: {money(factoryPrice)}
+              </p>
 
+              {isNewPricing && (
+                <>
+                  <p>
+                    بازار کا 10% سروس مارجن: {money(serviceMargin)}
+                  </p>
+
+                  <p>
+                    مارجن سمیت پروڈکٹ کی قیمت: {money(order.subtotal_paisa)}
+                  </p>
+                </>
+              )}
+
+              {!isNewPricing && oldBuyerCommission > 0 && (
                 <p>
-                  براہِ کرم مکمل رقم دیکھ کر اپنا فیصلہ کریں۔
+                  پرانے آرڈر کا خریدار کمیشن: {money(oldBuyerCommission)}
                 </p>
+              )}
 
-                <form
-                  action={respondToDeliveryAction}
-                  style={{ marginBottom: 12 }}
-                >
-                  <input
-                    type="hidden"
-                    name="order_id"
-                    value={order.id}
-                  />
+              <p>
+                ڈیلیوری چارجز: {money(order.shipping_paisa)}
+              </p>
 
-                  <input
-                    type="hidden"
-                    name="accept"
-                    value="true"
-                  />
+              <h2>
+                کل قابلِ ادائیگی: {money(order.total_paisa)}
+              </h2>
 
-                  <button
-                    type="submit"
-                    style={{
-                      width: '100%',
-                      padding: 14,
-                      background: '#087443',
-                      color: 'white',
-                      border: 0,
-                      borderRadius: 8,
-                      cursor: 'pointer',
-                    }}
+              {order.status === 'awaiting_buyer_approval' && (
+                <div style={{
+                  background: '#f3f8f4',
+                  padding: 16,
+                  borderRadius: 10,
+                  marginTop: 18
+                }}>
+                  <h3>سیلر نے ڈیلیوری چارجز درج کر دیے ہیں۔</h3>
+
+                  <p>
+                    براہِ کرم مکمل رقم دیکھ کر اپنا فیصلہ کریں۔
+                  </p>
+
+                  <form
+                    action={respondToDeliveryAction}
+                    style={{ marginBottom: 12 }}
                   >
-                    مکمل رقم قبول کریں اور آرڈر کنفرم کریں
-                  </button>
-                </form>
+                    <input
+                      type="hidden"
+                      name="order_id"
+                      value={order.id}
+                    />
 
-                <form action={respondToDeliveryAction}>
-                  <input
-                    type="hidden"
-                    name="order_id"
-                    value={order.id}
-                  />
+                    <input
+                      type="hidden"
+                      name="accept"
+                      value="true"
+                    />
 
-                  <input
-                    type="hidden"
-                    name="accept"
-                    value="false"
-                  />
+                    <button
+                      type="submit"
+                      style={{
+                        width: '100%',
+                        padding: 14,
+                        background: '#087443',
+                        color: 'white',
+                        border: 0,
+                        borderRadius: 8,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      مکمل رقم قبول کریں اور آرڈر کنفرم کریں
+                    </button>
+                  </form>
 
-                  <button
-                    type="submit"
-                    style={{
-                      width: '100%',
-                      padding: 14,
-                      background: '#b42318',
-                      color: 'white',
-                      border: 0,
-                      borderRadius: 8,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ڈیلیوری چارجز مسترد کریں
-                  </button>
-                </form>
-              </div>
-            )}
+                  <form action={respondToDeliveryAction}>
+                    <input
+                      type="hidden"
+                      name="order_id"
+                      value={order.id}
+                    />
 
-            {order.status === 'awaiting_delivery_quote' && (
-              <p style={{ color: '#9a6700' }}>
-                سیلر ابھی ڈیلیوری چارجز درج کر رہا ہے۔
-              </p>
-            )}
+                    <input
+                      type="hidden"
+                      name="accept"
+                      value="false"
+                    />
 
-            {order.status === 'pending_payment' && (
-              <p style={{ color: '#9a6700' }}>
-                سیلر کی جانب سے ڈیلیوری چارجز کا انتظار ہے۔
-              </p>
-            )}
+                    <button
+                      type="submit"
+                      style={{
+                        width: '100%',
+                        padding: 14,
+                        background: '#b42318',
+                        color: 'white',
+                        border: 0,
+                        borderRadius: 8,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ڈیلیوری چارجز مسترد کریں
+                    </button>
+                  </form>
+                </div>
+              )}
 
-            {order.status === 'buyer_rejected' && (
-              <p style={{ color: '#b42318' }}>
-                آپ نے ڈیلیوری رقم قبول نہیں کی۔ سیلر سے رابطہ کریں۔
-              </p>
-            )}
+              {order.status === 'awaiting_delivery_quote' && (
+                <p style={{ color: '#9a6700' }}>
+                  سیلر ابھی ڈیلیوری چارجز درج کر رہا ہے۔
+                </p>
+              )}
 
-            {order.status === 'confirmed' && (
-              <p style={{ color: '#087443' }}>
-                آپ کی منظوری موصول ہوگئی ہے۔ آن لائن ادائیگی کا نظام ابھی شامل نہیں۔
-              </p>
-            )}
-          </section>
-        ))
+              {order.status === 'pending_payment' && (
+                <p style={{ color: '#9a6700' }}>
+                  سیلر کی جانب سے ڈیلیوری چارجز کا انتظار ہے۔
+                </p>
+              )}
+
+              {order.status === 'buyer_rejected' && (
+                <p style={{ color: '#b42318' }}>
+                  آپ نے ڈیلیوری رقم قبول نہیں کی۔ سیلر سے رابطہ کریں۔
+                </p>
+              )}
+
+              {order.status === 'confirmed' && (
+                <p style={{ color: '#087443' }}>
+                  آپ کی منظوری موصول ہوگئی ہے۔ آن لائن ادائیگی کا نظام ابھی شامل نہیں۔
+                </p>
+              )}
+            </section>
+          );
+        })
       )}
 
       <p style={{ marginTop: 25 }}>
