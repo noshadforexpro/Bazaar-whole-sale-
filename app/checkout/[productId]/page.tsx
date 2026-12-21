@@ -11,7 +11,7 @@ const money = (paisa: number) =>
   new Intl.NumberFormat('ur-PK', {
     style: 'currency',
     currency: 'PKR',
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(paisa / 100);
 
 export default async function CheckoutPage({
@@ -66,6 +66,10 @@ export default async function CheckoutPage({
         .getPublicUrl(image.storage_path).data.publicUrl
     : null;
 
+  const factoryUnitPrice = Number(product.price_paisa);
+  const serviceMarginUnitPrice = Math.round(factoryUnitPrice * 0.10);
+  const customerUnitPrice = factoryUnitPrice + serviceMarginUnitPrice;
+
   return (
     <main
       dir="rtl"
@@ -107,8 +111,34 @@ export default async function CheckoutPage({
         <h2>{product.name}</h2>
         <p>سیلر: {seller.business_name || 'تصدیق شدہ سیلر'}</p>
         <p>شہر: {product.city || 'درج نہیں'}</p>
-        <p>قیمت: {money(Number(product.price_paisa))} فی {product.unit}</p>
+
+        <hr />
+
+        <h3>قیمت کی تفصیل</h3>
+
+        <p>
+          فیکٹری کی اصل فی اکائی قیمت:{' '}
+          {money(factoryUnitPrice)}
+        </p>
+
+        <p>
+          بازار کا 10% سروس مارجن فی اکائی:{' '}
+          {money(serviceMarginUnitPrice)}
+        </p>
+
+        <p>
+          <strong>
+            خریدار کے لیے فی اکائی قیمت (مارجن سمیت):{' '}
+            {money(customerUnitPrice)}
+          </strong>
+        </p>
+
         <p>کم از کم آرڈر: {product.min_order_qty} {product.unit}</p>
+
+        <small style={{ color: '#555' }}>
+          بازار کا سروس مارجن فیکٹری کی اصل قیمت پر 10% ہے۔
+          اس میں نمائندوں اور بازار کا طے شدہ حصہ شامل ہے۔
+        </small>
       </section>
 
       <form action={createOrderAction}>
@@ -180,11 +210,15 @@ export default async function CheckoutPage({
             marginTop: 20,
           }}
         >
-          <p>خریدار کا کمیشن: پروڈکٹ کی کل قیمت کا 2.5%</p>
-          <p>سیلر کا کمیشن: پروڈکٹ کی کل قیمت کا 2.5%</p>
-          <p>ڈیلیوری چارجز: سیلر سے تصدیق ہونا باقی ہے۔</p>
+          <p>
+            پروڈکٹ کی قیمت میں بازار کا 10% سروس مارجن شامل ہے۔
+          </p>
+          <p>
+            ڈیلیوری چارجز: سیلر سے تصدیق ہونا باقی ہے۔
+          </p>
           <small>
-            حتمی رقم اور کمیشن آرڈر محفوظ کرتے وقت سرور خود حساب کرے گا۔
+            حتمی پروڈکٹ قیمت، سروس مارجن اور کل رقم سرور خود حساب کرے گا۔
+            ڈیلیوری چارجز الگ شامل ہوں گے۔
           </small>
         </section>
 
