@@ -108,6 +108,8 @@ export default async function SellerOrdersPage({
       order_number,
       status,
       subtotal_paisa,
+      base_subtotal_paisa,
+      service_margin_paisa,
       buyer_commission_paisa,
       shipping_paisa,
       total_paisa,
@@ -182,6 +184,21 @@ export default async function SellerOrdersPage({
             'buyer_rejected',
           ].includes(order.status);
 
+          const isNewPricing =
+            Number(order.base_subtotal_paisa || 0) > 0;
+
+          const factoryPrice = isNewPricing
+            ? Number(order.base_subtotal_paisa)
+            : Number(order.subtotal_paisa);
+
+          const serviceMargin = isNewPricing
+            ? Number(order.service_margin_paisa || 0)
+            : 0;
+
+          const oldBuyerCommission = isNewPricing
+            ? 0
+            : Number(order.buyer_commission_paisa || 0);
+
           return (
             <section
               key={order.id}
@@ -215,11 +232,33 @@ export default async function SellerOrdersPage({
 
               <hr />
 
-              <p>مصنوعات کی قیمت: {money(order.subtotal_paisa)}</p>
+              <h3>آرڈر کی قیمت</h3>
 
               <p>
-                خریدار کا سروس کمیشن: {money(order.buyer_commission_paisa)}
+                فیکٹری کی اصل قیمت: {money(factoryPrice)}
               </p>
+
+              {isNewPricing ? (
+                <>
+                  <p>
+                    بازار کا 10% سروس مارجن: {money(serviceMargin)}
+                  </p>
+
+                  <p>
+                    خریدار کے لیے پروڈکٹ کی قیمت (مارجن سمیت):{' '}
+                    <strong>{money(order.subtotal_paisa)}</strong>
+                  </p>
+                </>
+              ) : (
+                <>
+                  {oldBuyerCommission > 0 && (
+                    <p>
+                      پرانے آرڈر کا خریدار کمیشن:{' '}
+                      {money(oldBuyerCommission)}
+                    </p>
+                  )}
+                </>
+              )}
 
               {canSetDelivery ? (
                 <form
@@ -278,7 +317,10 @@ export default async function SellerOrdersPage({
               ) : (
                 <>
                   <p>ڈیلیوری چارجز: {money(order.shipping_paisa)}</p>
-                  <p>خریدار کے لیے کل رقم: {money(order.total_paisa)}</p>
+                  <p>
+                    خریدار کے لیے کل رقم:{' '}
+                    <strong>{money(order.total_paisa)}</strong>
+                  </p>
                 </>
               )}
             </section>
