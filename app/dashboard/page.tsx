@@ -99,6 +99,39 @@ const whatsappShareUrl = referralLink
 const qrCodeUrl = referralLink
   ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(referralLink)}`
   : '';
+  // نمائندے کے ریفرل سے رجسٹرڈ خریداروں اور سیلرز کی فہرست
+  const { data: referralRows, error: referralListError } =
+    isRepresentative
+      ? await admin
+          .from('referral_attributions')
+          .select('user_id,referred_role,created_at')
+          .eq('representative_id', user.id)
+          .order('created_at', { ascending: false })
+      : { data: [], error: null };
+
+  const referredUserIds = [
+    ...new Set((referralRows || []).map((item) => item.user_id)),
+  ];
+
+  const { data: referredProfiles, error: referredProfilesError } =
+    referredUserIds.length > 0
+      ? await admin
+          .from('profiles')
+          .select('id,full_name,role,city')
+          .in('id', referredUserIds)
+      : { data: [], error: null };
+
+  const referredProfilesById = new Map(
+    (referredProfiles || []).map((item) => [item.id, item])
+  );
+
+  const referredBuyers = (referralRows || []).filter(
+    (item) => item.referred_role === 'buyer'
+  );
+
+  const referredSellers = (referralRows || []).filter(
+    (item) => item.referred_role === 'seller'
+  );
   return (
     <main className="wrap" style={{ padding: '35px 0 70px' }}>
       <section style={{
@@ -302,6 +335,112 @@ const qrCodeUrl = referralLink
     یہ QR کوڈ آپ کے مستقل ریفرل لنک سے منسلک ہے۔
   </p>
 </div>
+  <div style={{
+  background: '#fff',
+  border: '1px solid var(--line)',
+  borderRadius: 12,
+  padding: 18,
+  marginTop: 20
+}}>
+  <h3 style={{ marginTop: 0 }}>
+    میرے رجسٹرڈ خریدار اور سیلرز
+  </h3>
+
+  {referralListError || referredProfilesError ? (
+    <p style={{ color: '#c62828' }}>
+      رجسٹریشن کی فہرست حاصل نہیں ہو سکی۔ براہ کرم انتظامیہ سے رابطہ کریں۔
+    </p>
+  ) : (
+    <>
+      <div style={{
+        display: 'flex',
+        gap: 12,
+        flexWrap: 'wrap',
+        marginBottom: 20
+      }}>
+        <div style={{
+          flex: 1,
+          minWidth: 130,
+          background: '#f0f8f2',
+          padding: 14,
+          borderRadius: 10
+        }}>
+          <strong>رجسٹرڈ خریدار</strong>
+          <h2 style={{ margin: '8px 0', color: '#16803c' }}>
+            {referredBuyers.length}
+          </h2>
+        </div>
+
+        <div style={{
+          flex: 1,
+          minWidth: 130,
+          background: '#f3f6ff',
+          padding: 14,
+          borderRadius: 10
+        }}>
+          <strong>رجسٹرڈ سیلرز</strong>
+          <h2 style={{ margin: '8px 0', color: '#2456a6' }}>
+            {referredSellers.length}
+          </h2>
+        </div>
+      </div>
+
+      <h3>خریداروں کی فہرست</h3>
+
+      {referredBuyers.length === 0 ? (
+        <p style={{ color: 'var(--muted)' }}>
+          ابھی کوئی خریدار آپ کے ریفرل لنک سے رجسٹر نہیں ہوا۔
+        </p>
+      ) : (
+        referredBuyers.map((item) => {
+          const person = referredProfilesById.get(item.user_id);
+
+          return (
+            <div key={item.user_id} style={{
+              borderBottom: '1px solid var(--line)',
+              padding: '12px 0'
+            }}>
+              <strong>{person?.full_name || 'نام دستیاب نہیں'}</strong>
+              <p style={{ margin: '5px 0', color: 'var(--muted)' }}>
+                شہر: {person?.city || 'درج نہیں'}
+              </p>
+              <small>
+                رجسٹریشن: {new Date(item.created_at).toLocaleDateString('ur-PK')}
+              </small>
+            </div>
+          );
+        })
+      )}
+
+      <h3 style={{ marginTop: 24 }}>سیلرز کی فہرست</h3>
+
+      {referredSellers.length === 0 ? (
+        <p style={{ color: 'var(--muted)' }}>
+          ابھی کوئی سیلر آپ کے ریفرل لنک سے رجسٹر نہیں ہوا۔
+        </p>
+      ) : (
+        referredSellers.map((item) => {
+          const person = referredProfilesById.get(item.user_id);
+
+          return (
+            <div key={item.user_id} style={{
+              borderBottom: '1px solid var(--line)',
+              padding: '12px 0'
+            }}>
+              <strong>{person?.full_name || 'نام دستیاب نہیں'}</strong>
+              <p style={{ margin: '5px 0', color: 'var(--muted)' }}>
+                شہر: {person?.city || 'درج نہیں'}
+              </p>
+              <small>
+                رجسٹریشن: {new Date(item.created_at).toLocaleDateString('ur-PK')}
+              </small>
+            </div>
+          );
+        })
+      )}
+    </>
+  )}
+</div>      
                   </div>
                 ) : (
                   <p style={{
