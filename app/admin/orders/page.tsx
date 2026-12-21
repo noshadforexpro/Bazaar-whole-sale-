@@ -32,6 +32,13 @@ export default async function AdminOrdersPage() {
       seller_id,
       status,
       subtotal_paisa,
+      base_subtotal_paisa,
+      service_margin_paisa,
+      buyer_rep_id,
+      seller_rep_id,
+      buyer_rep_commission_paisa,
+      seller_rep_commission_paisa,
+      admin_commission_paisa,
       shipping_paisa,
       buyer_commission_paisa,
       seller_commission_paisa,
@@ -61,6 +68,7 @@ export default async function AdminOrdersPage() {
     product_name_snapshot: string;
     quantity: number;
     unit_price_paisa: number;
+    factory_unit_price_paisa: number | null;
     line_total_paisa: number;
   }[] = [];
 
@@ -72,6 +80,7 @@ export default async function AdminOrdersPage() {
         product_name_snapshot,
         quantity,
         unit_price_paisa,
+        factory_unit_price_paisa,
         line_total_paisa
       `)
       .in('order_id', orderIds);
