@@ -1,1 +1,291 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 
+export const dynamic = 'force-dynamic';
+
+type RouteContext = {
+  params: Promise<{ id: string }>;
+};
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const BUCKET = 'chat-attachments';
+const MAX_SIZE = 5 * 1024 * 1024;
+
+const allowedTypes: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+async function checkAccess(
+  conversationId: string,
+  supabase: Awaited<ReturnType<typeof createClient>>
+) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      error: NextResponse.json(
+        { error: 'براہ کرم پہلے لاگ اِن کریں۔' },
+        { status: 401 }
+      ),
+    };
+  }
+
+  const { data: conversation, error } = await supabase
+    .from('conversations')
+    .select('id, buyer_id, seller_id, status')
+    .eq('id', conversationId)
+    .maybeSingle();
+
+  if (error || !conversation) {
+    return {
+      error: NextResponse.json(
+        { error: 'گفتگو نہیں ملی یا رسائی حاصل نہیں۔' },
+        { status: 404 }
+      ),
+    };
+  }
+
+  const isParticipant =
+    conversation.buyer_id === user.id ||
+    conversation.seller_id === user.id;
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const isAdmin = profile?.role === 'admin';
+
+  if (!isParticipant && !isAdmin) {
+    return {
+      error: NextResponse.json(
+        { error: 'آپ کو اس گفتگو کی اجازت نہیں۔' },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return {
+    user,
+    conversation,
+    isAdmin,
+  };
+}
+
+// تصویر اپ لوڈ کریں اور اسے گفتگو کے پیغام کے طور پر محفوظ کریں
+export async function POST(
+  request: NextRequest,
+  context: RouteContext
+) {
+  try {
+    const { id } = await context.params;
+
+    if (!UUID_PATTERN.test(id)) {
+      return NextResponse.json(
+        { error: 'گفتگو کی شناخت درست نہیں۔' },
+        { status: 400 }
+      );
+    }
+
+    const supabase = await createClient();
+    const access = await checkAccess(id, supabase);
+
+    if ('error' in access) {
+      return access.error;
+    }
+
+    if (access.conversation.status === 'closed') {
+      return NextResponse.json(
+        { error: 'یہ گفتگو بند ہو چکی ہے۔' },
+        { status: 403 }
+      );
+    }
+
+    const formData = await request.formData();
+    const file = formData.get('file');
+    const captionValue = formData.get('caption');
+
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { error: 'براہ کرم تصویر منتخب کریں۔' },
+        { status: 400 }
+      );
+    }
+
+    if (file.size === 0 || file.size > MAX_SIZE) {
+      return NextResponse.json(
+        { error: 'تصویر خالی ہے یا 5 MB سے بڑی ہے۔' },
+        { status: 400 }
+      );
+    }
+
+    const extension = allowedTypes[file.type];
+
+    if (!extension) {
+      return NextResponse.json(
+        { error: 'صرف JPG، PNG اور WebP تصاویر کی اجازت ہے۔' },
+        { status: 400 }
+      );
+    }
+
+    const caption =
+      typeof captionValue === 'string'
+        ? captionValue.trim()
+        : '';
+
+    if (caption.length > 5000) {
+      return NextResponse.json(
+        { error: 'تصویر کا کیپشن 5000 حروف سے زیادہ نہیں ہو سکتا۔' },
+        { status: 400 }
+      );
+    }
+
+    const path =
+      `${id}/${access.user.id}/${crypto.randomUUID()}.${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET)
+      .upload(path, file, {
+        contentType: file.type,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('Chat image upload error:', uploadError);
+
+      return NextResponse.json(
+        { error: 'تصویر اپ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔' },
+        { status: 500 }
+      );
+    }
+
+    const { data: message, error: messageError } = await supabase
+      .from('messages')
+      .insert({
+        conversation_id: id,
+        sender_id: access.user.id,
+        content: caption || 'تصویر',
+        attachments: [path],
+        moderation_status: 'pending',
+      })
+      .select(
+        'id, conversation_id, sender_id, content, attachments, moderation_status, created_at'
+      )
+      .single();
+
+    if (messageError) {
+      console.error('Chat image message error:', messageError);
+
+      return NextResponse.json(
+        {
+          error:
+            'تصویر اپ لوڈ ہو گئی لیکن پیغام محفوظ نہیں ہوا۔ ایڈمن سے رابطہ کریں۔',
+          uploaded: true,
+        },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        message,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error('Chat attachment POST error:', error);
+
+    return NextResponse.json(
+      { error: 'سرور میں مسئلہ پیش آیا۔' },
+      { status: 500 }
+    );
+  }
+}
+
+// محفوظ تصویر دیکھنے کے لیے عارضی لنک بنائیں
+export async function GET(
+  request: NextRequest,
+  context: RouteContext
+) {
+  try {
+    const { id } = await context.params;
+
+    if (!UUID_PATTERN.test(id)) {
+      return NextResponse.json(
+        { error: 'گفتگو کی شناخت درست نہیں۔' },
+        { status: 400 }
+      );
+    }
+
+    const supabase = await createClient();
+    const access = await checkAccess(id, supabase);
+
+    if ('error' in access) {
+      return access.error;
+    }
+
+    const path = request.nextUrl.searchParams.get('path');
+
+    if (
+      !path ||
+      !path.startsWith(`${id}/`) ||
+      path.includes('..') ||
+      path.includes('\\')
+    ) {
+      return NextResponse.json(
+        { error: 'تصویر کا راستہ درست نہیں۔' },
+        { status: 400 }
+      );
+    }
+
+    // تصدیق کریں کہ یہ تصویر واقعی اسی گفتگو کے پیغام میں موجود ہے
+    const { data: message, error: messageError } = await supabase
+      .from('messages')
+      .select('id')
+      .eq('conversation_id', id)
+      .contains('attachments', [path])
+      .maybeSingle();
+
+    if (messageError || !message) {
+      return NextResponse.json(
+        { error: 'یہ تصویر اس گفتگو میں موجود نہیں۔' },
+        { status: 404 }
+      );
+    }
+
+    const { data, error } = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrl(path, 300);
+
+    if (error || !data?.signedUrl) {
+      console.error('Signed image URL error:', error);
+
+      return NextResponse.json(
+        { error: 'تصویر کا لنک نہیں بن سکا۔' },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      url: data.signedUrl,
+      expiresIn: 300,
+    });
+  } catch (error) {
+    console.error('Chat attachment GET error:', error);
+
+    return NextResponse.json(
+      { error: 'سرور میں مسئلہ پیش آیا۔' },
+      { status: 500 }
+    );
+  }
+}
