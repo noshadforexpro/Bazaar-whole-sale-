@@ -188,6 +188,9 @@ const documentLabels: Record<string, string> = {
   <Link href="/admin/representatives" className="primary">
     نمائندوں کی ویریفکیشن
   </Link>
+  <Link href="/admin/chat" className="primary">
+  بازار چیٹ ان باکس
+</Link>
 </div>
         <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>
           دستاویزات کی اصل جانچ مکمل ہونے کے بعد ہی منظوری دیں۔
