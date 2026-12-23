@@ -23,6 +23,7 @@ import {
 
 type Product = {
   id: string;
+  sellerId: string;
   name: string;
   category: string;
   city: string;
@@ -374,12 +375,12 @@ export default function Home({
                     <span>کم از کم {p.moq} عدد</span>
                   </div>
 
-                 <Link
-  href={`/checkout/${p.id}`}
-  className="addcart"
->
-  آرڈر کی تفصیل <ArrowLeft size={16} />
-</Link>
+                  <Link
+                    href={`/checkout/${p.id}`}
+                    className="addcart"
+                  >
+                    آرڈر کی تفصیل <ArrowLeft size={16} />
+                  </Link>
                 </div>
               </article>
             ))}
