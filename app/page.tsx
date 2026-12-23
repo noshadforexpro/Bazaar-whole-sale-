@@ -89,6 +89,7 @@ export default async function HomePage() {
 
       return {
         id: product.id,
+        sellerId: product.seller_id,
         name: product.name,
         category: categoryMap.get(product.category_id)!,
         city: product.city || '',
