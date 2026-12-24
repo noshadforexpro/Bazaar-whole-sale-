@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-type ChatMessage = {
+type SupportMessage = {
   id: string;
-  conversation_id: string;
+  support_conversation_id: string;
   sender_id: string;
   content: string;
   attachments: string[];
@@ -19,8 +19,7 @@ export default function AdminConversationPage() {
   const router = useRouter();
   const id = params.id;
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -32,7 +31,7 @@ export default function AdminConversationPage() {
       setError('');
 
       const response = await fetch(
-        `/api/conversations/${id}/messages`,
+        `/api/support-conversations/${id}/messages`,
         { cache: 'no-store' }
       );
 
@@ -45,7 +44,7 @@ export default function AdminConversationPage() {
         }
 
         if (response.status === 403) {
-          setError('آپ کو اس گفتگو تک ایڈمن رسائی حاصل نہیں ہے۔');
+          setError('آپ کو اس سپورٹ گفتگو تک ایڈمن رسائی حاصل نہیں ہے۔');
           return;
         }
 
@@ -65,60 +64,6 @@ export default function AdminConversationPage() {
     loadMessages();
   }, [loadMessages]);
 
-  // نجی تصاویر کے عارضی لنکس حاصل کریں
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadImages() {
-      const paths = Array.from(
-        new Set(
-          messages.flatMap((message) => message.attachments ?? [])
-        )
-      );
-
-      const results = await Promise.all(
-        paths.map(async (path) => {
-          try {
-            const response = await fetch(
-              `/api/conversations/${id}/attachments?path=${encodeURIComponent(path)}`,
-              { cache: 'no-store' }
-            );
-
-            const result = await response.json();
-
-            if (response.ok && result.url) {
-              return [path, result.url] as const;
-            }
-          } catch {
-            // تصویر کا لنک دستی طور پر دوبارہ حاصل کیا جا سکتا ہے
-          }
-
-          return null;
-        })
-      );
-
-      if (cancelled) return;
-
-      const nextUrls: Record<string, string> = {};
-
-      for (const item of results) {
-        if (item) {
-          nextUrls[item[0]] = item[1];
-        }
-      }
-
-      setImageUrls(nextUrls);
-    }
-
-    if (messages.length) {
-      loadImages();
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [messages, id]);
-
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -132,7 +77,7 @@ export default function AdminConversationPage() {
 
     try {
       const response = await fetch(
-        `/api/conversations/${id}/messages`,
+        `/api/support-conversations/${id}/messages`,
         {
           method: 'POST',
           headers: {
@@ -150,7 +95,7 @@ export default function AdminConversationPage() {
       }
 
       setContent('');
-      setNotice('آپ کا جواب کامیابی سے محفوظ ہو گیا ہے۔');
+      setNotice('آپ کا جواب کامیابی سے سپورٹ چیٹ میں محفوظ ہو گیا ہے۔');
 
       await loadMessages();
     } catch {
@@ -182,12 +127,12 @@ export default function AdminConversationPage() {
         </Link>
 
         <h1 style={{ fontSize: 25, marginTop: 20 }}>
-          بازار ایڈمن چیٹ
+          بازار ایڈمن سپورٹ چیٹ
         </h1>
 
         <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>
-          اس گفتگو کے تمام پیغامات یہاں محفوظ رہیں گے۔
-          ایڈمن ضرورت کے مطابق جواب دے سکتا ہے۔
+          یہ ایڈمن اور درخواست گزار کے درمیان الگ سپورٹ گفتگو ہے۔
+          یہاں بھیجے گئے پیغامات اصل خریدار اور سیلر چیٹ میں شامل نہیں ہوں گے۔
         </p>
 
         <div
@@ -200,7 +145,7 @@ export default function AdminConversationPage() {
             fontSize: 12,
           }}
         >
-          Conversation ID: {id}
+          Support Conversation ID: {id}
         </div>
 
         <div
@@ -214,7 +159,7 @@ export default function AdminConversationPage() {
           }}
         >
           <h2 style={{ fontSize: 20, margin: 0 }}>
-            مکمل گفتگو
+            مکمل سپورٹ گفتگو
           </h2>
 
           <button
@@ -260,7 +205,7 @@ export default function AdminConversationPage() {
               marginTop: 15,
             }}
           >
-            اس گفتگو میں ابھی کوئی پیغام موجود نہیں۔
+            اس سپورٹ گفتگو میں ابھی کوئی پیغام موجود نہیں۔
           </div>
         )}
 
@@ -294,34 +239,6 @@ export default function AdminConversationPage() {
               >
                 {message.content}
               </p>
-
-              {(message.attachments ?? []).map((path) => (
-                <div key={path} style={{ marginTop: 12 }}>
-                  {imageUrls[path] ? (
-                    <a
-                      href={imageUrls[path]}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <img
-                        src={imageUrls[path]}
-                        alt="گفتگو میں بھیجی گئی تصویر"
-                        style={{
-                          maxWidth: '100%',
-                          maxHeight: 320,
-                          objectFit: 'contain',
-                          borderRadius: 10,
-                          border: '1px solid var(--line)',
-                        }}
-                      />
-                    </a>
-                  ) : (
-                    <p style={{ color: 'var(--muted)' }}>
-                      تصویر لوڈ ہو رہی ہے یا دستیاب نہیں۔
-                    </p>
-                  )}
-                </div>
-              ))}
 
               <div
                 style={{
