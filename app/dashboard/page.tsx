@@ -88,17 +88,19 @@ export default async function DashboardPage({
   const referralLink = referralCode
     ? `${siteUrl}/signup?ref=${encodeURIComponent(referralCode)}`
     : '';
-const whatsappMessage = referralLink
-  ? `السلام علیکم! بازار پاکستان ہول سیل مارکیٹ میں خریدار یا سیلر کے طور پر رجسٹریشن کے لیے میرا لنک کھولیں:\n${referralLink}`
-  : '';
 
-const whatsappShareUrl = referralLink
-  ? `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`
-  : '';
+  const whatsappMessage = referralLink
+    ? `السلام علیکم! بازار پاکستان ہول سیل مارکیٹ میں خریدار یا سیلر کے طور پر رجسٹریشن کے لیے میرا لنک کھولیں:\n${referralLink}`
+    : '';
 
-const qrCodeUrl = referralLink
-  ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(referralLink)}`
-  : '';
+  const whatsappShareUrl = referralLink
+    ? `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`
+    : '';
+
+  const qrCodeUrl = referralLink
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(referralLink)}`
+    : '';
+
   // نمائندے کے ریفرل سے رجسٹرڈ خریداروں اور سیلرز کی فہرست
   const { data: referralRows, error: referralListError } =
     isRepresentative
@@ -132,14 +134,17 @@ const qrCodeUrl = referralLink
   const referredSellers = (referralRows || []).filter(
     (item) => item.referred_role === 'seller'
   );
+
   return (
     <main className="wrap" style={{ padding: '35px 0 70px' }}>
-      <section style={{
-        background: '#fff',
-        border: '1px solid var(--line)',
-        borderRadius: 18,
-        padding: 24
-      }}>
+      <section
+        style={{
+          background: '#fff',
+          border: '1px solid var(--line)',
+          borderRadius: 18,
+          padding: 24,
+        }}
+      >
         <span className="eyebrow">صارف ڈیش بورڈ</span>
 
         <h1 style={{ fontSize: 28 }}>
@@ -162,25 +167,30 @@ const qrCodeUrl = referralLink
         </p>
 
         {error && (
-          <p role="alert" style={{
-            background: '#fff0ed',
-            color: '#9a3020',
-            padding: 12,
-            borderRadius: 8
-          }}>
+          <p
+            role="alert"
+            style={{
+              background: '#fff0ed',
+              color: '#9a3020',
+              padding: 12,
+              borderRadius: 8,
+            }}
+          >
             {error}
           </p>
         )}
 
         {/* Representative Dashboard */}
         {(isRepresentative || isRepresentativeApplication) && (
-          <div style={{
-            padding: 20,
-            background: '#f0f8f2',
-            border: '1px solid #cce5d2',
-            borderRadius: 12,
-            margin: '18px 0'
-          }}>
+          <div
+            style={{
+              padding: 20,
+              background: '#f0f8f2',
+              border: '1px solid #cce5d2',
+              borderRadius: 12,
+              margin: '18px 0',
+            }}
+          >
             <h2 style={{ marginTop: 0 }}>
               نمائندہ ڈیش بورڈ
             </h2>
@@ -192,17 +202,19 @@ const qrCodeUrl = referralLink
 
             <p>
               <strong>درخواست کا اسٹیٹس:</strong>{' '}
-              <span style={{
-                fontWeight: 'bold',
-                color:
-                  representativeStatus === 'approved'
-                    ? '#16803c'
-                    : representativeStatus === 'rejected'
-                      ? '#c62828'
-                      : representativeStatus === 'suspended'
+              <span
+                style={{
+                  fontWeight: 'bold',
+                  color:
+                    representativeStatus === 'approved'
+                      ? '#16803c'
+                      : representativeStatus === 'rejected'
                         ? '#c62828'
-                        : '#b7791f'
-              }}>
+                        : representativeStatus === 'suspended'
+                          ? '#c62828'
+                          : '#b7791f',
+                }}
+              >
                 {representativeStatus === 'approved'
                   ? 'منظور شدہ'
                   : representativeStatus === 'rejected'
@@ -215,10 +227,12 @@ const qrCodeUrl = referralLink
 
             {isRepresentative && (
               <div>
-                <p style={{
-                  color: '#16803c',
-                  fontWeight: 'bold'
-                }}>
+                <p
+                  style={{
+                    color: '#16803c',
+                    fontWeight: 'bold',
+                  }}
+                >
                   مبارک ہو! آپ کا نمائندہ اکاؤنٹ منظور ہو چکا ہے۔
                 </p>
 
@@ -228,244 +242,305 @@ const qrCodeUrl = referralLink
                 </p>
 
                 {referralCode && referralLink ? (
-                  <div style={{
-                    background: '#fff',
-                    border: '1px solid #cce5d2',
-                    borderRadius: 10,
-                    padding: 16,
-                    marginTop: 16
-                  }}>
+                  <div
+                    style={{
+                      background: '#fff',
+                      border: '1px solid #cce5d2',
+                      borderRadius: 10,
+                      padding: 16,
+                      marginTop: 16,
+                    }}
+                  >
                     <h3 style={{ marginTop: 0 }}>
                       آپ کا مستقل ریفرل کوڈ
                     </h3>
 
-                    <p dir="ltr" style={{
-                      fontWeight: 'bold',
-                      fontSize: 18,
-                      wordBreak: 'break-all'
-                    }}>
+                    <p
+                      dir="ltr"
+                      style={{
+                        fontWeight: 'bold',
+                        fontSize: 18,
+                        wordBreak: 'break-all',
+                      }}
+                    >
                       {referralCode}
                     </p>
 
                     <h3>آپ کا رجسٹریشن لنک</h3>
 
-                    <p dir="ltr" style={{
-                      wordBreak: 'break-all',
-                      background: '#f5f7f5',
-                      padding: 12,
-                      borderRadius: 8
-                    }}>
+                    <p
+                      dir="ltr"
+                      style={{
+                        wordBreak: 'break-all',
+                        background: '#f5f7f5',
+                        padding: 12,
+                        borderRadius: 8,
+                      }}
+                    >
                       {referralLink}
                     </p>
 
-                    <p style={{
-                      color: 'var(--muted)',
-                      lineHeight: 1.8
-                    }}>
+                    <p
+                      style={{
+                        color: 'var(--muted)',
+                        lineHeight: 1.8,
+                      }}
+                    >
                       اس لنک کو کاپی کرکے خریدار یا سیلر کو WhatsApp
                       پر بھیجیں۔ لنک کھولنے پر آپ کا ریفرل کوڈ
                       رجسٹریشن فارم میں خود درج ہو جائے گا۔
                     </p>
 
-                   <div style={{
-  display: 'flex',
-  gap: 12,
-  flexWrap: 'wrap',
-  marginTop: 16
-}}>
-  <a
-    href={whatsappShareUrl}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="primary"
-    style={{
-      background: '#16803c',
-      color: '#fff',
-      padding: '12px 18px',
-      borderRadius: 8,
-      textDecoration: 'none',
-      fontWeight: 'bold'
-    }}
-  >
-    <span>WhatsApp پر شیئر کریں</span>
-  </a>
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                        marginTop: 16,
+                      }}
+                    >
+                      <a
+                        href={whatsappShareUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="primary"
+                        style={{
+                          background: '#16803c',
+                          color: '#fff',
+                          padding: '12px 18px',
+                          borderRadius: 8,
+                          textDecoration: 'none',
+                          fontWeight: 'bold',
+                        }}
+                      >
+                        <span>WhatsApp پر شیئر کریں</span>
+                      </a>
 
-  <Link
-    className="primary"
-    href={`/signup?ref=${encodeURIComponent(referralCode)}`}
-  >
-    اپنا رجسٹریشن لنک کھولیں
-  </Link>
-</div>
+                      <Link
+                        className="primary"
+                        href={`/signup?ref=${encodeURIComponent(referralCode)}`}
+                      >
+                        اپنا رجسٹریشن لنک کھولیں
+                      </Link>
+                    </div>
 
-<div style={{
-  background: '#fff',
-  border: '1px solid #cce5d2',
-  borderRadius: 12,
-  padding: 18,
-  marginTop: 20,
-  textAlign: 'center'
-}}>
-  <h3>آپ کا نمائندہ QR کوڈ</h3>
+                    <div
+                      style={{
+                        background: '#fff',
+                        border: '1px solid #cce5d2',
+                        borderRadius: 12,
+                        padding: 18,
+                        marginTop: 20,
+                        textAlign: 'center',
+                      }}
+                    >
+                      <h3>آپ کا نمائندہ QR کوڈ</h3>
 
-  <p style={{ color: 'var(--muted)' }}>
-    خریدار اور سیلر اسے اسکین کرکے رجسٹریشن کر سکتے ہیں۔
-  </p>
+                      <p style={{ color: 'var(--muted)' }}>
+                        خریدار اور سیلر اسے اسکین کرکے رجسٹریشن کر سکتے ہیں۔
+                      </p>
 
-  <img
-    src={qrCodeUrl}
-    alt="نمائندے کا رجسٹریشن QR کوڈ"
-    width={240}
-    height={240}
-    style={{
-      display: 'block',
-      width: 240,
-      height: 240,
-      maxWidth: '100%',
-      margin: '15px auto',
-      border: '1px solid #eee',
-      borderRadius: 8
-    }}
-  />
+                      <img
+                        src={qrCodeUrl}
+                        alt="نمائندے کا رجسٹریشن QR کوڈ"
+                        width={240}
+                        height={240}
+                        style={{
+                          display: 'block',
+                          width: 240,
+                          height: 240,
+                          maxWidth: '100%',
+                          margin: '15px auto',
+                          border: '1px solid #eee',
+                          borderRadius: 8,
+                        }}
+                      />
 
-  <p style={{
-    fontSize: 13,
-    color: 'var(--muted)'
-  }}>
-    یہ QR کوڈ آپ کے مستقل ریفرل لنک سے منسلک ہے۔
-  </p>
-</div>
-  <div style={{
-  background: '#fff',
-  border: '1px solid var(--line)',
-  borderRadius: 12,
-  padding: 18,
-  marginTop: 20
-}}>
-  <h3 style={{ marginTop: 0 }}>
-    میرے رجسٹرڈ خریدار اور سیلرز
-  </h3>
+                      <p
+                        style={{
+                          fontSize: 13,
+                          color: 'var(--muted)',
+                        }}
+                      >
+                        یہ QR کوڈ آپ کے مستقل ریفرل لنک سے منسلک ہے۔
+                      </p>
+                    </div>
 
-  {referralListError || referredProfilesError ? (
-  <div style={{
-    color: '#c62828',
-    background: '#fff0ed',
-    padding: 12,
-    borderRadius: 8
-  }}>
-    <p>رجسٹریشن کی فہرست حاصل کرنے میں خرابی:</p>
+                    <div
+                      style={{
+                        background: '#fff',
+                        border: '1px solid var(--line)',
+                        borderRadius: 12,
+                        padding: 18,
+                        marginTop: 20,
+                      }}
+                    >
+                      <h3 style={{ marginTop: 0 }}>
+                        میرے رجسٹرڈ خریدار اور سیلرز
+                      </h3>
 
-    {referralListError && (
-      <p dir="ltr">
-        Referral Error: {referralListError.message}
-      </p>
-    )}
+                      {referralListError || referredProfilesError ? (
+                        <div
+                          style={{
+                            color: '#c62828',
+                            background: '#fff0ed',
+                            padding: 12,
+                            borderRadius: 8,
+                          }}
+                        >
+                          <p>رجسٹریشن کی فہرست حاصل کرنے میں خرابی:</p>
 
-    {referredProfilesError && (
-      <p dir="ltr">
-        Profile Error: {referredProfilesError.message}
-      </p>
-    )}
-  </div>
-) : (
-    <>
-      <div style={{
-        display: 'flex',
-        gap: 12,
-        flexWrap: 'wrap',
-        marginBottom: 20
-      }}>
-        <div style={{
-          flex: 1,
-          minWidth: 130,
-          background: '#f0f8f2',
-          padding: 14,
-          borderRadius: 10
-        }}>
-          <strong>رجسٹرڈ خریدار</strong>
-          <h2 style={{ margin: '8px 0', color: '#16803c' }}>
-            {referredBuyers.length}
-          </h2>
-        </div>
+                          {referralListError && (
+                            <p dir="ltr">
+                              Referral Error: {referralListError.message}
+                            </p>
+                          )}
 
-        <div style={{
-          flex: 1,
-          minWidth: 130,
-          background: '#f3f6ff',
-          padding: 14,
-          borderRadius: 10
-        }}>
-          <strong>رجسٹرڈ سیلرز</strong>
-          <h2 style={{ margin: '8px 0', color: '#2456a6' }}>
-            {referredSellers.length}
-          </h2>
-        </div>
-      </div>
+                          {referredProfilesError && (
+                            <p dir="ltr">
+                              Profile Error: {referredProfilesError.message}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          <div
+                            style={{
+                              display: 'flex',
+                              gap: 12,
+                              flexWrap: 'wrap',
+                              marginBottom: 20,
+                            }}
+                          >
+                            <div
+                              style={{
+                                flex: 1,
+                                minWidth: 130,
+                                background: '#f0f8f2',
+                                padding: 14,
+                                borderRadius: 10,
+                              }}
+                            >
+                              <strong>رجسٹرڈ خریدار</strong>
+                              <h2
+                                style={{
+                                  margin: '8px 0',
+                                  color: '#16803c',
+                                }}
+                              >
+                                {referredBuyers.length}
+                              </h2>
+                            </div>
 
-      <h3>خریداروں کی فہرست</h3>
+                            <div
+                              style={{
+                                flex: 1,
+                                minWidth: 130,
+                                background: '#f3f6ff',
+                                padding: 14,
+                                borderRadius: 10,
+                              }}
+                            >
+                              <strong>رجسٹرڈ سیلرز</strong>
+                              <h2
+                                style={{
+                                  margin: '8px 0',
+                                  color: '#2456a6',
+                                }}
+                              >
+                                {referredSellers.length}
+                              </h2>
+                            </div>
+                          </div>
 
-      {referredBuyers.length === 0 ? (
-        <p style={{ color: 'var(--muted)' }}>
-          ابھی کوئی خریدار آپ کے ریفرل لنک سے رجسٹر نہیں ہوا۔
-        </p>
-      ) : (
-        referredBuyers.map((item) => {
-          const person = referredProfilesById.get(item.user_id);
+                          <h3>خریداروں کی فہرست</h3>
 
-          return (
-            <div key={item.user_id} style={{
-              borderBottom: '1px solid var(--line)',
-              padding: '12px 0'
-            }}>
-              <strong>{person?.full_name || 'نام دستیاب نہیں'}</strong>
-              <p style={{ margin: '5px 0', color: 'var(--muted)' }}>
-                شہر: {person?.city || 'درج نہیں'}
-              </p>
-              <small>
-                رجسٹریشن: {new Date(item.created_at).toLocaleDateString('ur-PK')}
-              </small>
-            </div>
-          );
-        })
-      )}
+                          {referredBuyers.length === 0 ? (
+                            <p style={{ color: 'var(--muted)' }}>
+                              ابھی کوئی خریدار آپ کے ریفرل لنک سے رجسٹر نہیں ہوا۔
+                            </p>
+                          ) : (
+                            referredBuyers.map((item) => {
+                              const person = referredProfilesById.get(item.user_id);
 
-      <h3 style={{ marginTop: 24 }}>سیلرز کی فہرست</h3>
+                              return (
+                                <div
+                                  key={item.user_id}
+                                  style={{
+                                    borderBottom: '1px solid var(--line)',
+                                    padding: '12px 0',
+                                  }}
+                                >
+                                  <strong>
+                                    {person?.full_name || 'نام دستیاب نہیں'}
+                                  </strong>
+                                  <p
+                                    style={{
+                                      margin: '5px 0',
+                                      color: 'var(--muted)',
+                                    }}
+                                  >
+                                    شہر: {person?.city || 'درج نہیں'}
+                                  </p>
+                                  <small>
+                                    رجسٹریشن:{' '}
+                                    {new Date(item.created_at).toLocaleDateString('ur-PK')}
+                                  </small>
+                                </div>
+                              );
+                            })
+                          )}
 
-      {referredSellers.length === 0 ? (
-        <p style={{ color: 'var(--muted)' }}>
-          ابھی کوئی سیلر آپ کے ریفرل لنک سے رجسٹر نہیں ہوا۔
-        </p>
-      ) : (
-        referredSellers.map((item) => {
-          const person = referredProfilesById.get(item.user_id);
+                          <h3 style={{ marginTop: 24 }}>سیلرز کی فہرست</h3>
 
-          return (
-            <div key={item.user_id} style={{
-              borderBottom: '1px solid var(--line)',
-              padding: '12px 0'
-            }}>
-              <strong>{person?.full_name || 'نام دستیاب نہیں'}</strong>
-              <p style={{ margin: '5px 0', color: 'var(--muted)' }}>
-                شہر: {person?.city || 'درج نہیں'}
-              </p>
-              <small>
-                رجسٹریشن: {new Date(item.created_at).toLocaleDateString('ur-PK')}
-              </small>
-            </div>
-          );
-        })
-      )}
-    </>
-  )}
-</div>      
+                          {referredSellers.length === 0 ? (
+                            <p style={{ color: 'var(--muted)' }}>
+                              ابھی کوئی سیلر آپ کے ریفرل لنک سے رجسٹر نہیں ہوا۔
+                            </p>
+                          ) : (
+                            referredSellers.map((item) => {
+                              const person = referredProfilesById.get(item.user_id);
+
+                              return (
+                                <div
+                                  key={item.user_id}
+                                  style={{
+                                    borderBottom: '1px solid var(--line)',
+                                    padding: '12px 0',
+                                  }}
+                                >
+                                  <strong>
+                                    {person?.full_name || 'نام دستیاب نہیں'}
+                                  </strong>
+                                  <p
+                                    style={{
+                                      margin: '5px 0',
+                                      color: 'var(--muted)',
+                                    }}
+                                  >
+                                    شہر: {person?.city || 'درج نہیں'}
+                                  </p>
+                                  <small>
+                                    رجسٹریشن:{' '}
+                                    {new Date(item.created_at).toLocaleDateString('ur-PK')}
+                                  </small>
+                                </div>
+                              );
+                            })
+                          )}
+                        </>
+                      )}
+                    </div>
                   </div>
                 ) : (
-                  <p style={{
-                    color: '#b7791f',
-                    background: '#fff8e8',
-                    padding: 12,
-                    borderRadius: 8
-                  }}>
+                  <p
+                    style={{
+                      color: '#b7791f',
+                      background: '#fff8e8',
+                      padding: 12,
+                      borderRadius: 8,
+                    }}
+                  >
                     آپ کا ریفرل کوڈ ابھی دستیاب نہیں ہے۔
                     انتظامیہ سے رابطہ کریں۔
                   </p>
@@ -498,97 +573,17 @@ const qrCodeUrl = referralLink
 
         {/* Seller Dashboard */}
         {profile.role === 'seller' && (
-          <div style={{
-            padding: 16,
-            background: '#f3f8f4',
-            borderRadius: 12,
-            margin: '18px 0'
-          }}>
+          <div
+            style={{
+              padding: 16,
+              background: '#f3f8f4',
+              borderRadius: 12,
+              margin: '18px 0',
+            }}
+          >
             <b>{seller?.business_name || 'کاروباری پروفائل'}</b>
 
             <p>
               ویریفکیشن اسٹیٹس:{' '}
               <strong>
-                {seller?.verification_status || 'زیرِ التوا'}
-              </strong>
-            </p>
-
-            {sellerError && (
-              <p>Seller Profile Error: {sellerError.message}</p>
-            )}
-
-            <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
-              منظوری سے پہلے مصنوعات عوامی کیٹلاگ میں نظر نہیں آئیں گی۔
-              ایڈمن ضرورت کے مطابق مزید دستاویزات مانگ سکتا ہے۔
-            </p>
-
-            <p>
-              <Link className="primary" href="/seller/documents">
-                ویریفکیشن دستاویزات جمع کریں
-              </Link>
-            </p>
-
-            {isVerified && (
-              <div style={{
-                display: 'flex',
-                gap: 12,
-                flexWrap: 'wrap',
-                marginTop: 16
-              }}>
-                <Link className="primary" href="/seller/products">
-                  میری مصنوعات
-                </Link>
-
-                <Link className="primary" href="/seller/orders">
-                  میرے آرڈرز
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Admin Dashboard */}
-        {profile.role === 'admin' && (
-          <div style={{
-            display: 'flex',
-            gap: 12,
-            flexWrap: 'wrap',
-            marginTop: 20
-          }}>
-            <Link className="primary" href="/admin">
-              ایڈمن ویریفکیشن پینل
-            </Link>
-
-            <Link className="primary" href="/admin/orders">
-              آرڈرز مینجمنٹ
-            </Link>
-          </div>
-        )}
-
-        {/* Buyer Dashboard */}
-        {profile.role === 'buyer' && !isRepresentativeApplication && (
-          <div style={{
-            display: 'flex',
-            gap: 12,
-            flexWrap: 'wrap',
-            marginTop: 20
-          }}>
-            <Link className="primary" href="/">
-              ہول سیل مصنوعات دیکھیں
-            </Link>
-
-            <Link className="primary" href="/orders">
-              میرے آرڈرز
-            </Link>
-          </div>
-        )}
-
-        <form action={signOutAction} style={{ marginTop: 20 }}>
-          <button className="outline" type="submit">
-            لاگ آؤٹ
-          </button>
-        </form>
-      </section>
-    </main>
-  );
-}
+                {seller?.verification_status || '
