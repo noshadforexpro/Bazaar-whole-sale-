@@ -586,4 +586,100 @@ export default async function DashboardPage({
             <p>
               ویریفکیشن اسٹیٹس:{' '}
               <strong>
-               {seller?.verification_status || 'زیرِ التوا'}
+             {seller?.verification_status || 'زیرِ التوا'}
+              </strong>
+            </p>
+
+            {sellerError && (
+              <p>Seller Profile Error: {sellerError.message}</p>
+            )}
+
+            <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
+              منظوری سے پہلے مصنوعات عوامی کیٹلاگ میں نظر نہیں آئیں گی۔
+              ایڈمن ضرورت کے مطابق مزید دستاویزات مانگ سکتا ہے۔
+            </p>
+
+            <p>
+              <Link className="primary" href="/seller/documents">
+                ویریفکیشن دستاویزات جمع کریں
+              </Link>
+            </p>
+
+            {isVerified && (
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  marginTop: 16,
+                }}
+              >
+                <Link className="primary" href="/seller/products">
+                  میری مصنوعات
+                </Link>
+
+                <Link className="primary" href="/seller/orders">
+                  میرے آرڈرز
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Admin Dashboard */}
+        {profile.role === 'admin' && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: 12,
+              marginTop: 20,
+            }}
+          >
+            <Link className="primary" href="/admin">
+              سیلر ویریفکیشن پینل
+            </Link>
+
+            <Link className="primary" href="/admin/representatives">
+              نمائندوں کی ویریفکیشن
+            </Link>
+
+            <Link className="primary" href="/admin/orders">
+              آرڈرز مینجمنٹ
+            </Link>
+
+            <Link className="primary" href="/admin/chat">
+              بازار چیٹ ان باکس
+            </Link>
+          </div>
+        )}
+
+        {/* Buyer Dashboard */}
+        {profile.role === 'buyer' && !isRepresentativeApplication && (
+          <div
+            style={{
+              display: 'flex',
+              gap: 12,
+              flexWrap: 'wrap',
+              marginTop: 20,
+            }}
+          >
+            <Link className="primary" href="/">
+              ہول سیل مصنوعات دیکھیں
+            </Link>
+
+            <Link className="primary" href="/orders">
+              میرے آرڈرز
+            </Link>
+          </div>
+        )}
+
+        <form action={signOutAction} style={{ marginTop: 20 }}>
+          <button className="outline" type="submit">
+            لاگ آؤٹ
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+} 
