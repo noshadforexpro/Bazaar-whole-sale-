@@ -186,8 +186,11 @@ export default async function AdminChatPage() {
                 </p>
 
                 <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-                  درخواست: {conversation.admin_requested_at
-                    ? new Date(conversation.admin_requested_at).toLocaleString('ur-PK')
+                  درخواست:{' '}
+                  {conversation.admin_requested_at
+                    ? new Date(
+                        conversation.admin_requested_at
+                      ).toLocaleString('ur-PK')
                     : 'وقت دستیاب نہیں'}
                 </p>
 
@@ -218,6 +221,18 @@ export default async function AdminChatPage() {
                 <p style={{ color: '#9a6700', fontWeight: 700 }}>
                   ایڈمن کی مدد کا انتظار
                 </p>
+
+                <Link
+                  href={`/admin/chat/${conversation.id}`}
+                  className="primary"
+                  style={{
+                    display: 'inline-block',
+                    marginTop: 8,
+                    textDecoration: 'none',
+                  }}
+                >
+                  گفتگو کھولیں اور جواب دیں
+                </Link>
               </article>
             );
           })}
