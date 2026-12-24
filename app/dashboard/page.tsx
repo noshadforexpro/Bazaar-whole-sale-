@@ -586,4 +586,4 @@ export default async function DashboardPage({
             <p>
               ویریفکیشن اسٹیٹس:{' '}
               <strong>
-                {seller?.verification_status || '
+               {seller?.verification_status || 'زیرِ التوا'}
