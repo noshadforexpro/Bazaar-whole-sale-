@@ -24,9 +24,10 @@ export default async function AdminChatPage() {
 
   const admin = createAdminClient();
 
-  const { data: conversations, error } = await admin
-    .from('conversations')
-    .select(
+ const { data: conversations, error } = await admin
+  .from('conversations')
+  .select('id')
+  .limit(1);
       'id, buyer_id, seller_id, product_id, status, admin_requested_at, last_message_at, created_at'
     )
     .eq('status', 'admin_requested')
