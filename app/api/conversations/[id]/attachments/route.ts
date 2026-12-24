@@ -80,7 +80,7 @@ async function checkAccess(
   };
 }
 
-// تصویر اپ لوڈ کریں اور اسے گفتگو کے پیغام کے طور پر محفوظ کریں
+// تصویر اپ لوڈ کریں اور منظور شدہ پیغام کے طور پر محفوظ کریں
 export async function POST(
   request: NextRequest,
   context: RouteContext
@@ -174,7 +174,7 @@ export async function POST(
         sender_id: access.user.id,
         content: caption || 'تصویر',
         attachments: [path],
-        moderation_status: 'pending',
+        moderation_status: 'approved',
       })
       .select(
         'id, conversation_id, sender_id, content, attachments, moderation_status, created_at'
@@ -187,7 +187,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            'تصویر اپ لوڈ ہو گئی لیکن پیغام محفوظ نہیں ہوا۔ ایڈمن سے رابطہ کریں۔',
+            'تصویر اپ لوڈ ہو گئی لیکن پیغام محفوظ نہیں ہوا۔ براہ کرم ایڈمن سے رابطہ کریں۔',
           uploaded: true,
         },
         { status: 500 }
@@ -247,7 +247,6 @@ export async function GET(
       );
     }
 
-    // تصدیق کریں کہ یہ تصویر واقعی اسی گفتگو کے پیغام میں موجود ہے
     const { data: message, error: messageError } = await supabase
       .from('messages')
       .select('id')
