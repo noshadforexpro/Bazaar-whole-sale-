@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Search,
   ShieldCheck,
@@ -19,6 +20,7 @@ import {
   Coffee,
   House,
   Sparkles,
+  MessageCircle,
 } from 'lucide-react';
 
 type Product = {
@@ -49,12 +51,15 @@ export default function Home({
 }: {
   products: Product[];
 }) {
+  const router = useRouter();
+
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('تمام مصنوعات');
   const [city, setCity] = useState('تمام شہر');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [cart, setCart] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
+  const [chatLoadingId, setChatLoadingId] = useState('');
 
   const categoryOptions = [
     'تمام مصنوعات',
@@ -85,8 +90,48 @@ export default function Home({
 
   const add = (id: string) => {
     setCart((old) => [...old, id]);
-    setNotice('پروڈکٹ ڈیمو کارٹ میں شامل ہوگئی۔ حقیقی آرڈر کا نظام اگلے مرحلے میں منسلک ہوگا۔');
+    setNotice(
+      'پروڈکٹ ڈیمو کارٹ میں شامل ہوگئی۔ حقیقی آرڈر کا نظام اگلے مرحلے میں منسلک ہوگا۔'
+    );
     setTimeout(() => setNotice(''), 4500);
+  };
+
+  // خریدار کے لیے سیلر سے گفتگو شروع کرنا
+  const startConversation = async (productId: string) => {
+    try {
+      setChatLoadingId(productId);
+      setNotice('');
+
+      const response = await fetch('/api/conversations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          product_id: productId,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (response.status === 401) {
+        setNotice('گفتگو شروع کرنے کے لیے پہلے لاگ اِن کریں۔');
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok || !result.conversation?.id) {
+        setNotice(result.error || 'گفتگو شروع نہیں ہو سکی۔');
+        return;
+      }
+
+      router.push(`/chat/${result.conversation.id}`);
+    } catch (error) {
+      console.error('Start conversation error:', error);
+      setNotice('سرور سے رابطہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');
+    } finally {
+      setChatLoadingId('');
+    }
   };
 
   return (
@@ -381,6 +426,23 @@ export default function Home({
                   >
                     آرڈر کی تفصیل <ArrowLeft size={16} />
                   </Link>
+
+                  <button
+                    type="button"
+                    className="addcart"
+                    style={{
+                      width: '100%',
+                      marginTop: '8px',
+                      cursor: 'pointer',
+                    }}
+                    onClick={() => startConversation(p.id)}
+                    disabled={chatLoadingId === p.id}
+                  >
+                    <MessageCircle size={17} />
+                    {chatLoadingId === p.id
+                      ? 'گفتگو شروع ہو رہی ہے...'
+                      : 'سیلر سے بات کریں'}
+                  </button>
                 </div>
               </article>
             ))}
