@@ -28,10 +28,7 @@ export default async function AdminChatPage() {
   .from('conversations')
   .select('id')
   .limit(1);
-      'id, buyer_id, seller_id, product_id, status, admin_requested_at, last_message_at, created_at'
-    )
-    .eq('status', 'admin_requested')
-    .order('admin_requested_at', { ascending: false });
+     
 
   const conversationIds = (conversations ?? []).map((item) => item.id);
 
