@@ -10,7 +10,6 @@ type RouteContext = {
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// پلیٹ فارم سے باہر رابطے کی ابتدائی روک تھام
 function containsOutsideContact(text: string): boolean {
   const lower = text.toLowerCase();
 
@@ -32,14 +31,12 @@ function containsOutsideContact(text: string): boolean {
     return true;
   }
 
-  // ویب سائٹ اور ای میل لنکس روکیں
   if (
     /https?:\/\/|www\.|[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(text)
   ) {
     return true;
   }
 
-  // پاکستانی موبائل نمبر، اسپیس اور ڈیش کے بغیر بھی چیک کریں
   const digits = text.replace(/\D/g, '');
 
   if (
@@ -53,7 +50,6 @@ function containsOutsideContact(text: string): boolean {
   return false;
 }
 
-// گفتگو اور صارف کی تصدیق
 async function getAccess(
   conversationId: string,
   supabase: Awaited<ReturnType<typeof createClient>>
@@ -95,6 +91,7 @@ async function getAccess(
     .maybeSingle();
 
   const isAdmin = profile?.role === 'admin';
+
   const isParticipant =
     conversation.buyer_id === user.id ||
     conversation.seller_id === user.id;
@@ -115,7 +112,6 @@ async function getAccess(
   };
 }
 
-// پیغامات حاصل کریں
 export async function GET(
   request: NextRequest,
   context: RouteContext
@@ -131,6 +127,7 @@ export async function GET(
     }
 
     const supabase = await createClient();
+
     const access = await getAccess(id, supabase);
 
     if ('error' in access) {
@@ -147,8 +144,6 @@ export async function GET(
       .limit(100);
 
     if (error) {
-      console.error('Messages fetch error:', error);
-
       return NextResponse.json(
         { error: 'پیغامات حاصل نہیں ہو سکے۔' },
         { status: 500 }
@@ -159,9 +154,7 @@ export async function GET(
       success: true,
       messages: (messages ?? []).reverse(),
     });
-  } catch (error) {
-    console.error('GET messages error:', error);
-
+  } catch {
     return NextResponse.json(
       { error: 'سرور میں مسئلہ پیش آیا۔' },
       { status: 500 }
@@ -169,7 +162,6 @@ export async function GET(
   }
 }
 
-// نیا پیغام بھیجیں
 export async function POST(
   request: NextRequest,
   context: RouteContext
@@ -185,6 +177,7 @@ export async function POST(
     }
 
     const supabase = await createClient();
+
     const access = await getAccess(id, supabase);
 
     if ('error' in access) {
@@ -199,6 +192,7 @@ export async function POST(
     }
 
     const body = await request.json().catch(() => null);
+
     const content =
       typeof body?.content === 'string'
         ? body.content.trim()
@@ -235,7 +229,7 @@ export async function POST(
         conversation_id: id,
         sender_id: access.user.id,
         content,
-        moderation_status: 'pending',
+        moderation_status: 'approved',
       })
       .select(
         'id, conversation_id, sender_id, content, attachments, moderation_status, created_at'
@@ -243,10 +237,12 @@ export async function POST(
       .single();
 
     if (error) {
-      console.error('Message insert error:', error);
+      console.error('Chat message insert error:', error);
 
       return NextResponse.json(
-        { error: 'پیغام محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔' },
+        {
+          error: 'پیغام محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
+        },
         { status: 500 }
       );
     }
@@ -258,9 +254,7 @@ export async function POST(
       },
       { status: 201 }
     );
-  } catch (error) {
-    console.error('POST messages error:', error);
-
+  } catch {
     return NextResponse.json(
       { error: 'سرور میں مسئلہ پیش آیا۔' },
       { status: 500 }
