@@ -28,7 +28,6 @@ export default function ChatPage() {
   const conversationId = params.id;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [myId, setMyId] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -56,9 +55,6 @@ export default function ChatPage() {
       }
 
       setMessages(result.messages ?? []);
-
-      // موجودہ صارف کی شناخت پہلے پیغام سے حاصل نہیں کی جاتی۔
-      // اپنی شناخت API کے محفوظ جواب سے الگ حاصل کرنا اگلے مرحلے میں شامل ہوگا۔
     } catch {
       setNotice('سرور سے رابطہ نہیں ہو سکا۔');
     } finally {
@@ -149,11 +145,18 @@ export default function ChatPage() {
       }
 
       if (!response.ok) {
-        setNotice(result.error || 'ایڈمن سے رابطے کی درخواست نہیں بھیجی جا سکی۔');
+        setNotice(
+          result.error || 'ایڈمن سے رابطے کی درخواست نہیں بھیجی جا سکی۔'
+        );
         return;
       }
 
-      setNotice('آپ کی ایڈمن مدد کی درخواست موصول ہو گئی ہے۔');
+      if (!result.supportConversationId) {
+        setNotice('سپورٹ گفتگو کی شناخت موصول نہیں ہوئی۔ دوبارہ کوشش کریں۔');
+        return;
+      }
+
+      router.push(`/support-chat/${result.supportConversationId}`);
     } catch {
       setNotice('درخواست بھیجنے میں مسئلہ پیش آیا۔');
     } finally {
@@ -459,11 +462,12 @@ export default function ChatPage() {
               background: '#fff',
               color: '#315844',
               borderRadius: '9px',
-              cursor: 'pointer',
+              cursor: supportLoading ? 'not-allowed' : 'pointer',
               display: 'flex',
               justifyContent: 'center',
               alignItems: 'center',
               gap: '8px',
+              opacity: supportLoading ? 0.6 : 1,
             }}
           >
             <Headset size={18} />
