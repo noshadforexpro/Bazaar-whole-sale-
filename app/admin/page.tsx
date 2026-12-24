@@ -1,9 +1,10 @@
-import Link from 'next/link';
 import ProductReviewList from './product-review-list';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { reviewSellerAction, signOutAction } from '@/app/auth/actions';
+
+export const dynamic = 'force-dynamic';
 
 function MapPreview({
   latitude,
@@ -43,11 +44,13 @@ function MapPreview({
   return (
     <div style={{ marginTop: 10 }}>
       <b>{label}</b>
+
       <p style={{ fontSize: 13, color: 'var(--muted)' }}>
         Latitude: {latitude.toFixed(6)}
         <br />
         Longitude: {longitude.toFixed(6)}
       </p>
+
       <iframe
         title={label}
         src={mapUrl}
@@ -59,6 +62,7 @@ function MapPreview({
           borderRadius: 10,
         }}
       />
+
       <a
         href={externalUrl}
         target="_blank"
@@ -151,16 +155,16 @@ export default async function AdminPage({
     })
   );
 
-const documentLabels: Record<string, string> = {
-  identity: 'شناختی دستاویز',
-  identity_front: 'شناختی کارڈ کا فرنٹ حصہ',
-  identity_back: 'شناختی کارڈ کا بیک حصہ',
-  selfie: 'سیلر کی اپنی تصویر (Selfie)',
-  business_registration: 'کاروبار کی رجسٹریشن یا دکان کے کاغذات',
-  shop_photo: 'دکان یا گودام کی تصویر',
-  address_proof: 'کاروباری پتے کا ثبوت',
-  other: 'دیگر دستاویز',
-};
+  const documentLabels: Record<string, string> = {
+    identity: 'شناختی دستاویز',
+    identity_front: 'شناختی کارڈ کا فرنٹ حصہ',
+    identity_back: 'شناختی کارڈ کا بیک حصہ',
+    selfie: 'سیلر کی اپنی تصویر (Selfie)',
+    business_registration: 'کاروبار کی رجسٹریشن یا دکان کے کاغذات',
+    shop_photo: 'دکان یا گودام کی تصویر',
+    address_proof: 'کاروباری پتے کا ثبوت',
+    other: 'دیگر دستاویز',
+  };
 
   return (
     <main className="wrap" style={{ padding: '35px 0 70px' }}>
@@ -175,28 +179,13 @@ const documentLabels: Record<string, string> = {
         <span className="eyebrow">صرف مجاز ایڈمن</span>
 
         <h1 style={{ fontSize: 28 }}>سیلر ویریفکیشن پینل</h1>
-<div style={{
-  display: 'flex',
-  gap: 10,
-  flexWrap: 'wrap',
-  margin: '16px 0',
-}}>
-  <Link href="/admin/orders" className="primary">
-    آرڈرز مینجمنٹ
-  </Link>
 
-  <Link href="/admin/representatives" className="primary">
-    نمائندوں کی ویریفکیشن
-  </Link>
-  <Link href="/admin/chat" className="primary">
-  بازار چیٹ ان باکس
-</Link>
-</div>
         <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>
-          دستاویزات کی اصل جانچ مکمل ہونے کے بعد ہی منظوری دیں۔
-          دستاویزات نجی Storage میں محفوظ ہیں؛ ہر فائل کا لنک 30 منٹ
-          کے لیے بنایا جاتا ہے۔ اصل CNIC، کاروباری تفصیلات اور
-          لوکیشن خود چیک کرکے فیصلہ کریں۔
+          یہ حصہ صرف سیلرز کی دستاویزات، کاروباری معلومات اور
+          لوکیشن کی جانچ کے لیے ہے۔ دستاویزات کی اصل جانچ مکمل
+          ہونے کے بعد ہی منظوری دیں۔ دستاویزات نجی Storage میں
+          محفوظ ہیں؛ ہر فائل کا لنک 30 منٹ کے لیے بنایا جاتا ہے۔
+          اصل CNIC، کاروباری تفصیلات اور لوکیشن خود چیک کرکے فیصلہ کریں۔
         </p>
 
         {message && (
@@ -225,7 +214,7 @@ const documentLabels: Record<string, string> = {
           </p>
         )}
 
-       {listError && (
+        {listError && (
           <p
             role="alert"
             style={{
@@ -272,7 +261,8 @@ const documentLabels: Record<string, string> = {
         )}
 
         <div style={{ display: 'grid', gap: 14 }}>
-          <ProductReviewList /> 
+          <ProductReviewList />
+
           {sellers?.map((seller) => {
             const location = locationBySeller.get(seller.user_id);
 
