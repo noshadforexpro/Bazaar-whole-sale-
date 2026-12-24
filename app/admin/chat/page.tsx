@@ -24,46 +24,47 @@ export default async function AdminChatPage() {
 
   const admin = createAdminClient();
 
+  // صرف الگ ایڈمن سپورٹ گفتگوئیں حاصل کریں
   const { data: conversations, error } = await admin
-    .from('conversations')
+    .from('support_conversations')
     .select(
-      'id, buyer_id, seller_id, product_id, status, admin_requested_at, last_message_at, created_at'
+      'id, source_conversation_id, requester_id, status, admin_requested_at, last_message_at, created_at'
     )
-    .eq('status', 'admin_requested')
     .order('admin_requested_at', { ascending: false });
 
-  const conversationIds = (conversations ?? []).map((item) => item.id);
+  const supportIds = (conversations ?? []).map((item) => item.id);
 
-  const userIds = Array.from(
+  const requesterIds = Array.from(
+    new Set((conversations ?? []).map((item) => item.requester_id))
+  );
+
+  const sourceIds = Array.from(
     new Set(
-      (conversations ?? []).flatMap((item) => [
-        item.buyer_id,
-        item.seller_id,
-      ])
+      (conversations ?? []).map(
+        (item) => item.source_conversation_id
+      )
     )
   );
 
-  const productIds = Array.from(
-    new Set((conversations ?? []).map((item) => item.product_id))
-  );
-
-  const [profilesResult, productsResult, messagesResult] =
-    conversationIds.length
+  const [profilesResult, sourceResult, messagesResult] =
+    supportIds.length
       ? await Promise.all([
           admin
             .from('profiles')
             .select('id, full_name')
-            .in('id', userIds),
+            .in('id', requesterIds),
 
           admin
-            .from('products')
-            .select('id, name')
-            .in('id', productIds),
+            .from('conversations')
+            .select('id, buyer_id, seller_id, product_id')
+            .in('id', sourceIds),
 
           admin
-            .from('messages')
-            .select('id, conversation_id, sender_id, content, created_at')
-            .in('conversation_id', conversationIds)
+            .from('support_messages')
+            .select(
+              'id, support_conversation_id, sender_id, content, created_at'
+            )
+            .in('support_conversation_id', supportIds)
             .order('created_at', { ascending: false }),
         ])
       : [
@@ -72,11 +73,56 @@ export default async function AdminChatPage() {
           { data: [], error: null },
         ];
 
-  const profileMap = new Map(
-    (profilesResult.data ?? []).map((item) => [
-      item.id,
-      item.full_name,
-    ])
+  const sourceConversations = sourceResult.data ?? [];
+
+  const relatedUserIds = Array.from(
+    new Set(
+      sourceConversations.flatMap((item) => [
+        item.buyer_id,
+        item.seller_id,
+      ])
+    )
+  );
+
+  const productIds = Array.from(
+    new Set(
+      sourceConversations
+        .map((item) => item.product_id)
+        .filter(Boolean)
+    )
+  );
+
+  const [relatedProfilesResult, productsResult] =
+    sourceConversations.length
+      ? await Promise.all([
+          admin
+            .from('profiles')
+            .select('id, full_name')
+            .in('id', relatedUserIds),
+
+          productIds.length
+            ? admin
+                .from('products')
+                .select('id, name')
+                .in('id', productIds)
+            : Promise.resolve({ data: [], error: null }),
+        ])
+      : [
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+
+  const profileMap = new Map<string, string>();
+
+  for (const item of [
+    ...(profilesResult.data ?? []),
+    ...(relatedProfilesResult.data ?? []),
+  ]) {
+    profileMap.set(item.id, item.full_name || 'نام دستیاب نہیں');
+  }
+
+  const sourceMap = new Map(
+    sourceConversations.map((item) => [item.id, item])
   );
 
   const productMap = new Map(
@@ -92,8 +138,11 @@ export default async function AdminChatPage() {
   >();
 
   for (const message of messagesResult.data ?? []) {
-    if (!latestMessageMap.has(message.conversation_id)) {
-      latestMessageMap.set(message.conversation_id, message);
+    if (!latestMessageMap.has(message.support_conversation_id)) {
+      latestMessageMap.set(
+        message.support_conversation_id,
+        message
+      );
     }
   }
 
@@ -112,23 +161,29 @@ export default async function AdminChatPage() {
         </Link>
 
         <h1 style={{ fontSize: 28, marginTop: 18 }}>
-          بازار چیٹ ان باکس
+          بازار ایڈمن سپورٹ ان باکس
         </h1>
 
         <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>
-          یہاں ان خریداروں اور سیلرز کی گفتگوئیں دکھائی جائیں گی
-          جنہوں نے بازار ایڈمن سے مدد کی درخواست کی ہے۔
+          یہاں خریداروں اور سیلرز کی الگ ایڈمن سپورٹ گفتگوئیں دکھائی جائیں گی۔
+          ان کے اصل خریدار اور سیلر چیٹ پیغامات اس ان باکس میں شامل نہیں ہوں گے۔
         </p>
 
         {error && (
           <p style={{ color: 'red' }}>
-            گفتگوئیں حاصل کرنے میں مسئلہ: {error.message}
+            سپورٹ گفتگوئیں حاصل کرنے میں مسئلہ: {error.message}
           </p>
         )}
 
         {profilesResult.error && (
           <p style={{ color: 'red' }}>
-            صارفین کی معلومات حاصل نہیں ہو سکیں۔
+            درخواست گزاروں کی معلومات حاصل نہیں ہو سکیں۔
+          </p>
+        )}
+
+        {sourceResult.error && (
+          <p style={{ color: 'red' }}>
+            اصل گفتگو کی معلومات حاصل نہیں ہو سکیں۔
           </p>
         )}
 
@@ -140,7 +195,7 @@ export default async function AdminChatPage() {
 
         {messagesResult.error && (
           <p style={{ color: 'red' }}>
-            پیغامات حاصل نہیں ہو سکے۔
+            سپورٹ پیغامات حاصل نہیں ہو سکے۔
           </p>
         )}
 
@@ -159,6 +214,10 @@ export default async function AdminChatPage() {
 
         <div style={{ display: 'grid', gap: 14, marginTop: 20 }}>
           {conversations?.map((conversation) => {
+            const source = sourceMap.get(
+              conversation.source_conversation_id
+            );
+
             const latest = latestMessageMap.get(conversation.id);
 
             return (
@@ -171,18 +230,32 @@ export default async function AdminChatPage() {
                 }}
               >
                 <h2 style={{ fontSize: 18 }}>
-                  {productMap.get(conversation.product_id) ||
-                    'پروڈکٹ کی معلومات دستیاب نہیں'}
+                  {source?.product_id
+                    ? productMap.get(source.product_id) ||
+                      'پروڈکٹ کی معلومات دستیاب نہیں'
+                    : 'پروڈکٹ کی معلومات دستیاب نہیں'}
                 </h2>
 
                 <p>
+                  درخواست گزار:{' '}
+                  {profileMap.get(conversation.requester_id) ||
+                    'نام دستیاب نہیں'}
+                </p>
+
+                <p>
                   خریدار:{' '}
-                  {profileMap.get(conversation.buyer_id) || 'نام دستیاب نہیں'}
+                  {source
+                    ? profileMap.get(source.buyer_id) ||
+                      'نام دستیاب نہیں'
+                    : 'معلومات دستیاب نہیں'}
                 </p>
 
                 <p>
                   سیلر:{' '}
-                  {profileMap.get(conversation.seller_id) || 'نام دستیاب نہیں'}
+                  {source
+                    ? profileMap.get(source.seller_id) ||
+                      'نام دستیاب نہیں'
+                    : 'معلومات دستیاب نہیں'}
                 </p>
 
                 <p style={{ fontSize: 12, color: 'var(--muted)' }}>
@@ -202,9 +275,10 @@ export default async function AdminChatPage() {
                     marginTop: 10,
                   }}
                 >
-                  <b>آخری پیغام:</b>
+                  <b>آخری سپورٹ پیغام:</b>
                   <p style={{ marginBottom: 0 }}>
-                    {latest?.content || 'ابھی کوئی پیغام موجود نہیں۔'}
+                    {latest?.content ||
+                      'ابھی سپورٹ چیٹ میں کوئی پیغام موجود نہیں۔'}
                   </p>
                 </div>
 
@@ -215,11 +289,21 @@ export default async function AdminChatPage() {
                     wordBreak: 'break-all',
                   }}
                 >
-                  Conversation ID: {conversation.id}
+                  Support Conversation ID: {conversation.id}
                 </p>
 
-                <p style={{ color: '#9a6700', fontWeight: 700 }}>
-                  ایڈمن کی مدد کا انتظار
+                <p
+                  style={{
+                    color:
+                      conversation.status === 'open'
+                        ? '#9a6700'
+                        : 'var(--muted)',
+                    fontWeight: 700,
+                  }}
+                >
+                  {conversation.status === 'open'
+                    ? 'ایڈمن کی مدد جاری ہے'
+                    : 'یہ سپورٹ گفتگو بند ہے'}
                 </p>
 
                 <Link
@@ -231,7 +315,7 @@ export default async function AdminChatPage() {
                     textDecoration: 'none',
                   }}
                 >
-                  گفتگو کھولیں اور جواب دیں
+                  سپورٹ گفتگو کھولیں اور جواب دیں
                 </Link>
               </article>
             );
