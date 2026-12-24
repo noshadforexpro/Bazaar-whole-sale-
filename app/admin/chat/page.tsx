@@ -24,11 +24,13 @@ export default async function AdminChatPage() {
 
   const admin = createAdminClient();
 
- const { data: conversations, error } = await admin
-  .from('conversations')
-  .select('id')
-  .limit(1);
-     
+  const { data: conversations, error } = await admin
+    .from('conversations')
+    .select(
+      'id, buyer_id, seller_id, product_id, status, admin_requested_at, last_message_at, created_at'
+    )
+    .eq('status', 'admin_requested')
+    .order('admin_requested_at', { ascending: false });
 
   const conversationIds = (conversations ?? []).map((item) => item.id);
 
@@ -184,12 +186,8 @@ export default async function AdminChatPage() {
                 </p>
 
                 <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-                  درخواست:
-                  {' '}
-                  {conversation.admin_requested_at
-                    ? new Date(
-                        conversation.admin_requested_at
-                      ).toLocaleString('ur-PK')
+                  درخواست: {conversation.admin_requested_at
+                    ? new Date(conversation.admin_requested_at).toLocaleString('ur-PK')
                     : 'وقت دستیاب نہیں'}
                 </p>
 
