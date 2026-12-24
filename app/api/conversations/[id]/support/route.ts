@@ -38,7 +38,7 @@ export async function POST(
       );
     }
 
-    // گفتگو اور صارف کے تعلق کی تصدیق
+    // اصل سیلر گفتگو کی تصدیق
     const { data: conversation, error: conversationError } =
       await supabase
         .from('conversations')
@@ -48,7 +48,7 @@ export async function POST(
 
     if (conversationError || !conversation) {
       return NextResponse.json(
-        { error: 'گفتگو نہیں ملی۔' },
+        { error: 'اصل گفتگو نہیں ملی۔' },
         { status: 404 }
       );
     }
@@ -66,47 +66,81 @@ export async function POST(
 
     if (conversation.status === 'closed') {
       return NextResponse.json(
-        { error: 'یہ گفتگو بند ہو چکی ہے۔' },
+        { error: 'یہ اصل گفتگو بند ہو چکی ہے۔' },
         { status: 403 }
       );
     }
 
-    // پہلے سے درخواست موجود ہو تو دوبارہ درخواست نہ بنائیں
-    if (conversation.status === 'admin_requested') {
-      return NextResponse.json({
-        success: true,
-        message: 'ایڈمن سے مدد کی درخواست پہلے ہی بھیجی جا چکی ہے۔',
-      });
-    }
+    // پہلے سے سپورٹ گفتگو موجود ہے یا نہیں
+    const { data: existing, error: existingError } =
+      await supabase
+        .from('support_conversations')
+        .select('id, status')
+        .eq('source_conversation_id', id)
+        .eq('requester_id', user.id)
+        .maybeSingle();
 
-    // محفوظ Supabase RPC فنکشن چلائیں
-    const { data, error } = await supabase.rpc(
-      'request_bazaar_admin_support',
-      {
-        p_conversation_id: id,
-      }
-    );
-
-    if (error) {
-      console.error('Admin support RPC error:', error);
+    if (existingError) {
+      console.error('Support lookup error:', existingError);
 
       return NextResponse.json(
-        { error: 'مدد کی درخواست بھیجنے میں مسئلہ پیش آیا۔' },
+        { error: 'سپورٹ گفتگو چیک کرنے میں مسئلہ پیش آیا۔' },
         { status: 500 }
       );
     }
 
-    if (data !== true) {
+    if (existing) {
+      return NextResponse.json({
+        success: true,
+        message: 'آپ کی الگ ایڈمن سپورٹ گفتگو پہلے سے موجود ہے۔',
+        supportConversationId: existing.id,
+        status: existing.status,
+      });
+    }
+
+    // نئی الگ ایڈمن سپورٹ گفتگو بنائیں
+    const { data: supportConversation, error: insertError } =
+      await supabase
+        .from('support_conversations')
+        .insert({
+          source_conversation_id: id,
+          requester_id: user.id,
+          status: 'open',
+        })
+        .select('id, status')
+        .single();
+
+    if (insertError || !supportConversation) {
+      console.error('Support conversation creation error:', insertError);
+
+      // اگر اسی وقت دوسری درخواست بن گئی ہو تو اسے حاصل کریں
+      const { data: retryExisting } = await supabase
+        .from('support_conversations')
+        .select('id, status')
+        .eq('source_conversation_id', id)
+        .eq('requester_id', user.id)
+        .maybeSingle();
+
+      if (retryExisting) {
+        return NextResponse.json({
+          success: true,
+          message: 'ایڈمن سپورٹ گفتگو پہلے سے موجود ہے۔',
+          supportConversationId: retryExisting.id,
+          status: retryExisting.status,
+        });
+      }
+
       return NextResponse.json(
-        { error: 'مدد کی درخواست منظور نہیں ہو سکی۔' },
-        { status: 400 }
+        { error: 'الگ ایڈمن سپورٹ گفتگو بنانے میں مسئلہ پیش آیا۔' },
+        { status: 500 }
       );
     }
 
     return NextResponse.json({
       success: true,
-      message: 'آپ کی درخواست بازار ایڈمن کو بھیج دی گئی ہے۔',
-      status: 'admin_requested',
+      message: 'آپ کی الگ ایڈمن سپورٹ گفتگو بن گئی ہے۔',
+      supportConversationId: supportConversation.id,
+      status: supportConversation.status,
     });
   } catch (error) {
     console.error('Admin support API error:', error);
