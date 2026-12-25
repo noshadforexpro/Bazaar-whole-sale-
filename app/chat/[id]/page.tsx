@@ -735,5 +735,45 @@ export default function ChatPage() {
                   cursor: uploadingImage || sending ? 'not-allowed' : 'pointer',
                   opacity: uploadingImage || sending ? 0.6 : 1,
                   fontFamily: 'inherit',
+                  }}
+              >
+                <Send size={17} />
+                {sending ? 'بھیجا جا رہا ہے...' : 'پیغام بھیجیں'}
+              </button>
+            </div>
+          </div>
+
+          <small
+            style={{
+              display: 'block',
+              color: '#888',
+              marginTop: '7px',
+              fontSize: '11px',
+            }}
+          >
+            صرف JPG، PNG اور WebP تصاویر، زیادہ سے زیادہ 5 MB۔
+            تصویر کے ساتھ اوپر لکھا ہوا متن بھی کیپشن کے طور پر بھیجا جائے گا۔
+          </small>
+
+          {notice && (
+            <div
+              role="status"
+              style={{
+                marginTop: '9px',
+                padding: '9px',
+                borderRadius: '9px',
+                background: '#fff5df',
+                color: '#79520b',
+                fontSize: '12px',
+              }}
+            >
+              {notice}
+            </div>
+          )}
+        </form>
+      </div>
+    </main>
+  );
+}
                 }}
               >
