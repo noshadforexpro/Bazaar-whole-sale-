@@ -1,3 +1,4 @@
+import AdminNotificationBell from './admin-notification-bell';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -635,7 +636,16 @@ export default async function DashboardPage({
               gap: 12,
               marginTop: 20,
             }}
-          >
+          ><div
+  style={{
+    gridColumn: '1 / -1',
+    display: 'flex',
+    justifyContent: 'flex-start',
+    marginBottom: 4,
+  }}
+>
+  <AdminNotificationBell />
+</div>
             <Link className="primary" href="/admin">
               سیلر ویریفکیشن پینل
             </Link>
