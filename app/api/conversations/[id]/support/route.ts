@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,7 @@ export async function POST(
       );
     }
 
+    // صارف کی لاگ اِن شناخت کی تصدیق
     const supabase = await createClient();
 
     const {
@@ -38,21 +40,34 @@ export async function POST(
       );
     }
 
-    // اصل سیلر گفتگو کی تصدیق
+    // محفوظ سرور کلائنٹ
+    const admin = createAdminClient();
+
+    // اصل گفتگو حاصل کریں
     const { data: conversation, error: conversationError } =
-      await supabase
+      await admin
         .from('conversations')
-        .select('id, buyer_id, seller_id, status')
+        .select('id, buyer_id, seller_id, product_id, status')
         .eq('id', id)
         .maybeSingle();
 
-    if (conversationError || !conversation) {
+    if (conversationError) {
+      console.error('Original conversation error:', conversationError);
+
+      return NextResponse.json(
+        { error: 'اصل گفتگو حاصل کرنے میں مسئلہ پیش آیا۔' },
+        { status: 500 }
+      );
+    }
+
+    if (!conversation) {
       return NextResponse.json(
         { error: 'اصل گفتگو نہیں ملی۔' },
         { status: 404 }
       );
     }
 
+    // صرف متعلقہ خریدار یا سیلر درخواست دے سکتا ہے
     const isParticipant =
       conversation.buyer_id === user.id ||
       conversation.seller_id === user.id;
@@ -71,9 +86,9 @@ export async function POST(
       );
     }
 
-    // پہلے سے سپورٹ گفتگو موجود ہے یا نہیں
+    // پہلے سے موجود سپورٹ درخواست تلاش کریں
     const { data: existing, error: existingError } =
-      await supabase
+      await admin
         .from('support_conversations')
         .select('id, status')
         .eq('source_conversation_id', id)
@@ -84,7 +99,7 @@ export async function POST(
       console.error('Support lookup error:', existingError);
 
       return NextResponse.json(
-        { error: 'سپورٹ گفتگو چیک کرنے میں مسئلہ پیش آیا۔' },
+        { error: 'سپورٹ درخواست تلاش کرنے میں مسئلہ پیش آیا۔' },
         { status: 500 }
       );
     }
@@ -92,15 +107,15 @@ export async function POST(
     if (existing) {
       return NextResponse.json({
         success: true,
-        message: 'آپ کی الگ ایڈمن سپورٹ گفتگو پہلے سے موجود ہے۔',
+        message: 'آپ کی ایڈمن سپورٹ گفتگو پہلے سے موجود ہے۔',
         supportConversationId: existing.id,
         status: existing.status,
       });
     }
 
-    // نئی الگ ایڈمن سپورٹ گفتگو بنائیں
+    // نئی الگ سپورٹ گفتگو بنائیں
     const { data: supportConversation, error: insertError } =
-      await supabase
+      await admin
         .from('support_conversations')
         .insert({
           source_conversation_id: id,
@@ -111,17 +126,21 @@ export async function POST(
         .single();
 
     if (insertError || !supportConversation) {
-      console.error('Support conversation creation error:', insertError);
+      console.error(
+        'Support conversation creation error:',
+        insertError
+      );
 
-      // اگر اسی وقت دوسری درخواست بن گئی ہو تو اسے حاصل کریں
-      const { data: retryExisting } = await supabase
-        .from('support_conversations')
-        .select('id, status')
-        .eq('source_conversation_id', id)
-        .eq('requester_id', user.id)
-        .maybeSingle();
+      // ممکن ہے ایک ہی وقت میں درخواست پہلے بن چکی ہو
+      const { data: retryExisting, error: retryError } =
+        await admin
+          .from('support_conversations')
+          .select('id, status')
+          .eq('source_conversation_id', id)
+          .eq('requester_id', user.id)
+          .maybeSingle();
 
-      if (retryExisting) {
+      if (!retryError && retryExisting) {
         return NextResponse.json({
           success: true,
           message: 'ایڈمن سپورٹ گفتگو پہلے سے موجود ہے۔',
@@ -131,22 +150,25 @@ export async function POST(
       }
 
       return NextResponse.json(
-        { error: 'الگ ایڈمن سپورٹ گفتگو بنانے میں مسئلہ پیش آیا۔' },
+        { error: 'الگ ایڈمن سپورٹ گفتگو محفوظ نہیں ہو سکی۔' },
         { status: 500 }
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      message: 'آپ کی الگ ایڈمن سپورٹ گفتگو بن گئی ہے۔',
-      supportConversationId: supportConversation.id,
-      status: supportConversation.status,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        message: 'آپ کی الگ ایڈمن سپورٹ گفتگو بن گئی ہے۔',
+        supportConversationId: supportConversation.id,
+        status: supportConversation.status,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Admin support API error:', error);
 
     return NextResponse.json(
-      { error: 'سرور میں مسئلہ پیش آیا۔' },
+      { error: 'سرور میں مسئلہ پیش آیا۔ دوبارہ کوشش کریں۔' },
       { status: 500 }
     );
   }
