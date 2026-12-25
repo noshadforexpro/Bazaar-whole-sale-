@@ -180,7 +180,6 @@ export default function ChatPage() {
     <main
       dir="rtl"
       style={{
-        height: '100vh',
         height: '100dvh',
         width: '100%',
         boxSizing: 'border-box',
