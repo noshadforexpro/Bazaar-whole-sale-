@@ -31,7 +31,8 @@ export default function SupportChatPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
-  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const messagesRef = useRef<HTMLDivElement>(null);
 
   const loadMessages = useCallback(async () => {
     try {
@@ -71,8 +72,16 @@ export default function SupportChatPage() {
     return () => clearInterval(interval);
   }, [loadMessages]);
 
+  // صرف پیغامات والا حصہ نیچے اسکرول ہوگا
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const container = messagesRef.current;
+
+    if (container) {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
   }, [messages]);
 
   const sendMessage = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -122,24 +131,35 @@ export default function SupportChatPage() {
     <main
       dir="rtl"
       style={{
-        minHeight: '100vh',
+        height: '100dvh',
+        width: '100%',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
         background: '#f3f6f8',
-        padding: '20px 12px',
+        padding: '10px 12px',
       }}
     >
       <div
         style={{
+          width: '100%',
           maxWidth: '850px',
+          height: '100%',
+          minHeight: 0,
+          boxSizing: 'border-box',
           margin: '0 auto',
           background: '#fff',
           borderRadius: '16px',
           overflow: 'hidden',
           boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
+        {/* مستقل اوپر رہنے والا ایڈمن ہیڈر */}
         <header
           style={{
-            padding: '18px',
+            flexShrink: 0,
+            padding: '16px 18px',
             background: '#123d32',
             color: '#fff',
             display: 'flex',
@@ -177,9 +197,11 @@ export default function SupportChatPage() {
           </Link>
         </header>
 
+        {/* مستقل رہنے والا سبز سکیورٹی بینر */}
         <div
           style={{
-            padding: '13px 16px',
+            flexShrink: 0,
+            padding: '12px 15px',
             background: '#edf7f1',
             color: '#246044',
             display: 'flex',
@@ -187,22 +209,24 @@ export default function SupportChatPage() {
             gap: '8px',
             fontSize: '13px',
             lineHeight: 1.8,
+            borderBottom: '1px solid #dcebe1',
           }}
         >
-          <ShieldCheck size={19} />
+          <ShieldCheck size={19} style={{ flexShrink: 0 }} />
           یہ گفتگو بازار ایڈمن کے ساتھ الگ محفوظ ہوتی ہے۔ آپ کی خریدار
           اور سیلر والی اصل گفتگو اس سے الگ رہے گی۔
         </div>
 
+        {/* گفتگو کا عنوان اور ریفریش بٹن */}
         <div
           style={{
-            padding: '14px 16px',
+            flexShrink: 0,
+            padding: '11px 16px',
             borderBottom: '1px solid #eee',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '10px',
-            flexWrap: 'wrap',
           }}
         >
           <b>ایڈمن کے ساتھ مکمل گفتگو</b>
@@ -219,6 +243,7 @@ export default function SupportChatPage() {
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
+              fontFamily: 'inherit',
             }}
           >
             <RefreshCw size={15} />
@@ -226,12 +251,16 @@ export default function SupportChatPage() {
           </button>
         </div>
 
+        {/* صرف یہی درمیانی حصہ اسکرول ہوگا */}
         <section
+          ref={messagesRef}
           style={{
-            minHeight: '350px',
-            maxHeight: '550px',
+            flex: 1,
+            minHeight: 0,
             overflowY: 'auto',
-            padding: '18px',
+            overscrollBehavior: 'contain',
+            WebkitOverflowScrolling: 'touch',
+            padding: '16px',
             background: '#f8faf9',
           }}
         >
@@ -243,7 +272,7 @@ export default function SupportChatPage() {
             <div
               style={{
                 textAlign: 'center',
-                padding: '55px 10px',
+                padding: '45px 10px',
                 color: '#777',
               }}
             >
@@ -287,6 +316,12 @@ export default function SupportChatPage() {
                   {item.content}
                 </p>
 
+                {item.attachments?.length > 0 && (
+                  <small style={{ color: '#667' }}>
+                    اس پیغام کے ساتھ {item.attachments.length} منسلکہ فائلیں ہیں۔
+                  </small>
+                )}
+
                 <div
                   style={{
                     fontSize: '11px',
@@ -299,16 +334,16 @@ export default function SupportChatPage() {
               </article>
             ))
           )}
-
-          <div ref={bottomRef} />
         </section>
 
+        {/* غلطی کا پیغام نیچے مستقل حصے میں */}
         {notice && (
           <div
             role="status"
             style={{
-              margin: '12px',
-              padding: '12px',
+              flexShrink: 0,
+              margin: '8px 12px 0',
+              padding: '10px',
               borderRadius: '9px',
               background: '#fff5df',
               color: '#79520b',
@@ -319,19 +354,24 @@ export default function SupportChatPage() {
           </div>
         )}
 
+        {/* مستقل نیچے رہنے والا پیغام لکھنے کا باکس */}
         <form
           onSubmit={sendMessage}
           style={{
-            padding: '16px',
+            flexShrink: 0,
+            padding: '12px 14px',
+            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
             borderTop: '1px solid #eee',
+            background: '#fff',
           }}
         >
           <label
             htmlFor="support-message"
             style={{
               display: 'block',
-              marginBottom: '8px',
+              marginBottom: '7px',
               fontWeight: 600,
+              fontSize: '14px',
             }}
           >
             ایڈمن کے لیے اپنا پیغام لکھیں
@@ -342,18 +382,18 @@ export default function SupportChatPage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             maxLength={5000}
-            rows={4}
+            rows={3}
             placeholder="اپنا مسئلہ یا سوال یہاں لکھیں..."
             style={{
               width: '100%',
               boxSizing: 'border-box',
-              padding: '13px',
+              padding: '11px',
               border: '1px solid #dce3df',
               borderRadius: '10px',
-              resize: 'vertical',
+              resize: 'none',
               fontFamily: 'inherit',
-              fontSize: '15px',
-              lineHeight: 1.7,
+              fontSize: '14px',
+              lineHeight: 1.6,
             }}
           />
 
@@ -363,8 +403,7 @@ export default function SupportChatPage() {
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: '10px',
-              marginTop: '10px',
-              flexWrap: 'wrap',
+              marginTop: '8px',
             }}
           >
             <small style={{ color: '#888' }}>
@@ -379,7 +418,7 @@ export default function SupportChatPage() {
                 color: '#fff',
                 border: 0,
                 borderRadius: '9px',
-                padding: '12px 22px',
+                padding: '11px 20px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
@@ -388,6 +427,7 @@ export default function SupportChatPage() {
                     ? 'not-allowed'
                     : 'pointer',
                 opacity: sending || !message.trim() ? 0.6 : 1,
+                fontFamily: 'inherit',
               }}
             >
               <Send size={17} />
