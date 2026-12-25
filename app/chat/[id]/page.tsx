@@ -41,16 +41,14 @@ export default function ChatPage() {
 
   const messagesRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageUrlsRef = useRef<Record<string, string>>({});
   const latestMessagesRef = useRef<ChatMessage[]>([]);
 
-  // محفوظ تصاویر کے عارضی لنکس حاصل کریں
   const refreshImageUrls = useCallback(
     async (messageList: ChatMessage[], force = false) => {
       const paths = Array.from(
-        new Set(
-          messageList.flatMap((item) => item.attachments ?? [])
-        )
+        new Set(messageList.flatMap((item) => item.attachments ?? []))
       );
 
       const pathsToLoad = paths.filter(
@@ -73,10 +71,7 @@ export default function ChatPage() {
 
             if (!result.success || !result.url) return null;
 
-            return {
-              path,
-              url: result.url as string,
-            };
+            return { path, url: result.url as string };
           } catch {
             return null;
           }
@@ -86,9 +81,7 @@ export default function ChatPage() {
       const updated = { ...imageUrlsRef.current };
 
       for (const result of results) {
-        if (result) {
-          updated[result.path] = result.url;
-        }
+        if (result) updated[result.path] = result.url;
       }
 
       imageUrlsRef.current = updated;
@@ -132,14 +125,11 @@ export default function ChatPage() {
   useEffect(() => {
     loadMessages();
 
-    const interval = setInterval(() => {
-      loadMessages();
-    }, 5000);
+    const interval = setInterval(loadMessages, 5000);
 
     return () => clearInterval(interval);
   }, [loadMessages]);
 
-  // پانچ منٹ کے لنکس ختم ہونے سے پہلے تازہ کریں
   useEffect(() => {
     const interval = setInterval(() => {
       refreshImageUrls(latestMessagesRef.current, true);
@@ -148,7 +138,6 @@ export default function ChatPage() {
     return () => clearInterval(interval);
   }, [refreshImageUrls]);
 
-  // صرف پیغامات والا حصہ نیچے اسکرول ہوگا
   useEffect(() => {
     const container = messagesRef.current;
 
@@ -160,12 +149,22 @@ export default function ChatPage() {
     }
   }, [messages]);
 
+  const handleMessageChange = (
+    e: React.ChangeEvent<HTMLTextAreaElement>
+  ) => {
+    setMessage(e.target.value);
+
+    const textarea = e.target;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 100)}px`;
+  };
+
   const sendMessage = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const content = message.trim();
 
-    if (!content || sending) return;
+    if (!content || sending || uploadingImage) return;
 
     try {
       setSending(true);
@@ -175,9 +174,7 @@ export default function ChatPage() {
         `/api/conversations/${conversationId}/messages`,
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ content }),
         }
       );
@@ -195,6 +192,11 @@ export default function ChatPage() {
       }
 
       setMessage('');
+
+      if (textareaRef.current) {
+        textareaRef.current.style.height = '42px';
+      }
+
       await loadMessages();
     } catch {
       setNotice('پیغام بھیجنے میں مسئلہ پیش آیا۔');
@@ -203,7 +205,6 @@ export default function ChatPage() {
     }
   };
 
-  // تصویر اپ لوڈ کریں
   const handleImageChange = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -211,11 +212,7 @@ export default function ChatPage() {
 
     if (!file) return;
 
-    const allowedTypes = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-    ];
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
     if (!allowedTypes.includes(file.type)) {
       setNotice('صرف JPG، PNG اور WebP تصاویر کی اجازت ہے۔');
@@ -258,6 +255,11 @@ export default function ChatPage() {
       }
 
       setMessage('');
+
+      if (textareaRef.current) {
+        textareaRef.current.style.height = '42px';
+      }
+
       await loadMessages();
     } catch {
       setNotice('تصویر اپ لوڈ کرنے میں مسئلہ پیش آیا۔');
@@ -300,9 +302,7 @@ export default function ChatPage() {
       }
 
       if (!result.supportConversationId) {
-        setNotice(
-          'سپورٹ گفتگو کی شناخت موصول نہیں ہوئی۔ دوبارہ کوشش کریں۔'
-        );
+        setNotice('سپورٹ گفتگو کی شناخت موصول نہیں ہوئی۔');
         return;
       }
 
@@ -323,7 +323,7 @@ export default function ChatPage() {
         boxSizing: 'border-box',
         overflow: 'hidden',
         background: '#f3f6f8',
-        padding: '10px 12px',
+        padding: '5px',
       }}
     >
       <div
@@ -335,36 +335,35 @@ export default function ChatPage() {
           boxSizing: 'border-box',
           margin: '0 auto',
           background: '#fff',
-          borderRadius: '16px',
+          borderRadius: '12px',
           overflow: 'hidden',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
+          boxShadow: '0 3px 14px rgba(0,0,0,0.06)',
           display: 'flex',
           flexDirection: 'column',
         }}
       >
-        {/* مستقل اوپر رہنے والا ہیڈر */}
+        {/* مختصر ہیڈر */}
         <header
           style={{
             flexShrink: 0,
-            padding: '16px 18px',
+            padding: '8px 13px',
             background: '#123d32',
             color: '#fff',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '10px',
-            flexWrap: 'wrap',
+            gap: '8px',
           }}
         >
           <div>
-            <h1 style={{ margin: 0, fontSize: '21px' }}>
+            <h1 style={{ margin: 0, fontSize: '17px' }}>
               <MessageCircle
-                size={21}
-                style={{ verticalAlign: 'middle', marginLeft: '7px' }}
+                size={17}
+                style={{ verticalAlign: 'middle', marginLeft: '6px' }}
               />
               بازار چیٹ
             </h1>
-            <small style={{ opacity: 0.85 }}>
+            <small style={{ opacity: 0.85, fontSize: '10px' }}>
               خریدار اور سیلر کی محفوظ گفتگو
             </small>
           </div>
@@ -376,19 +375,20 @@ export default function ChatPage() {
               textDecoration: 'none',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '4px',
+              fontSize: '12px',
             }}
           >
-            <ArrowRight size={17} />
+            <ArrowRight size={15} />
             تمام گفتگوئیں
           </Link>
         </header>
 
-        {/* ایڈمن سپورٹ بینر */}
+        {/* مختصر ایڈمن سپورٹ بینر */}
         <div
           style={{
             flexShrink: 0,
-            padding: '12px 14px',
+            padding: '5px 8px',
             background: '#ecfdf3',
             borderBottom: '1px solid #d1fae5',
           }}
@@ -399,16 +399,16 @@ export default function ChatPage() {
             disabled={supportLoading}
             style={{
               width: '100%',
-              padding: '14px',
+              padding: '8px 11px',
               border: '1px solid #86c9a3',
               background: 'linear-gradient(135deg, #15803d, #166534)',
               color: '#fff',
-              borderRadius: '13px',
+              borderRadius: '9px',
               cursor: supportLoading ? 'not-allowed' : 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '12px',
+              gap: '8px',
               opacity: supportLoading ? 0.7 : 1,
               textAlign: 'right',
               fontFamily: 'inherit',
@@ -418,85 +418,55 @@ export default function ChatPage() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
+                gap: '8px',
               }}
             >
-              <span
-                style={{
-                  width: 44,
-                  height: 44,
-                  minWidth: 44,
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.18)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Headset size={25} />
-              </span>
-
+              <Headset size={20} />
               <span>
-                <strong
-                  style={{
-                    display: 'block',
-                    fontSize: 16,
-                    marginBottom: 5,
-                  }}
-                >
+                <strong style={{ display: 'block', fontSize: '13px' }}>
                   {supportLoading
                     ? 'درخواست بھیجی جا رہی ہے...'
                     : 'بازار ایڈمن سے مدد حاصل کریں'}
                 </strong>
-
-                <small
-                  style={{
-                    display: 'block',
-                    fontSize: 12,
-                    opacity: 0.9,
-                    lineHeight: 1.6,
-                  }}
-                >
-                  کسی مسئلے یا شکایت کی صورت میں ہم سے رابطہ کریں۔
+                <small style={{ fontSize: '10px', opacity: 0.9 }}>
+                  مسئلہ یا شکایت ہو تو رابطہ کریں۔
                 </small>
               </span>
             </span>
 
-            <ChevronLeft size={23} />
+            <ChevronLeft size={19} />
           </button>
         </div>
 
-        {/* سکیورٹی نوٹس */}
+        {/* مختصر سکیورٹی نوٹس */}
         <div
           style={{
             flexShrink: 0,
-            padding: '10px 14px',
+            padding: '6px 10px',
             background: '#edf7f1',
             color: '#246044',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
-            fontSize: '12px',
+            gap: '6px',
+            fontSize: '10px',
           }}
         >
-          <ShieldCheck size={18} />
-          گفتگو محفوظ رکھی جاتی ہے۔ رابطہ معلومات اور آف پلیٹ فارم رابطے
-          کے فلٹر لاگو ہیں۔
+          <ShieldCheck size={15} />
+          گفتگو محفوظ ہے۔ رابطہ معلومات اور آف پلیٹ فارم رابطے کے فلٹر لاگو ہیں۔
         </div>
 
         {/* گفتگو کا عنوان */}
         <div
           style={{
             flexShrink: 0,
-            padding: '11px 16px',
+            padding: '7px 12px',
             borderBottom: '1px solid #eee',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            gap: '10px',
           }}
         >
-          <b>مکمل گفتگو</b>
+          <b style={{ fontSize: '13px' }}>مکمل گفتگو</b>
 
           <button
             type="button"
@@ -504,21 +474,22 @@ export default function ChatPage() {
             style={{
               border: '1px solid #ddd',
               background: '#fff',
-              padding: '8px 12px',
-              borderRadius: '8px',
+              padding: '5px 9px',
+              borderRadius: '7px',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '5px',
+              fontSize: '11px',
               fontFamily: 'inherit',
             }}
           >
-            <RefreshCw size={15} />
-            دوبارہ تازہ کریں
+            <RefreshCw size={13} />
+            تازہ کریں
           </button>
         </div>
 
-        {/* پیغامات اور تصاویر */}
+        {/* پیغامات اور بڑی تصاویر */}
         <section
           ref={messagesRef}
           style={{
@@ -527,23 +498,23 @@ export default function ChatPage() {
             overflowY: 'auto',
             overscrollBehavior: 'contain',
             WebkitOverflowScrolling: 'touch',
-            padding: '16px',
+            padding: '12px',
             background: '#f8faf9',
           }}
         >
           {loading ? (
-            <p style={{ textAlign: 'center', color: '#777' }}>
+            <p style={{ textAlign: 'center', color: '#777', fontSize: '13px' }}>
               گفتگو لوڈ ہو رہی ہے...
             </p>
           ) : messages.length === 0 ? (
             <div
               style={{
                 textAlign: 'center',
-                padding: '45px 10px',
+                padding: '35px 10px',
                 color: '#777',
               }}
             >
-              <MessageCircle size={38} />
+              <MessageCircle size={34} />
               <p>ابھی کوئی پیغام موجود نہیں۔</p>
               <small>اپنا پہلا پیغام بھیج کر گفتگو شروع کریں۔</small>
             </div>
@@ -554,16 +525,16 @@ export default function ChatPage() {
                 style={{
                   background: '#fff',
                   border: '1px solid #e7ece9',
-                  borderRadius: '12px',
-                  padding: '13px',
-                  marginBottom: '12px',
+                  borderRadius: '11px',
+                  padding: '10px',
+                  marginBottom: '10px',
                 }}
               >
                 <div
                   style={{
-                    fontSize: '11px',
+                    fontSize: '10px',
                     color: '#718078',
-                    marginBottom: '8px',
+                    marginBottom: '6px',
                     wordBreak: 'break-all',
                   }}
                 >
@@ -573,10 +544,11 @@ export default function ChatPage() {
                 {item.content && (
                   <p
                     style={{
-                      margin: '0 0 9px',
-                      lineHeight: 1.8,
+                      margin: '0 0 8px',
+                      lineHeight: 1.7,
                       whiteSpace: 'pre-wrap',
                       color: '#24342c',
+                      fontSize: '13px',
                     }}
                   >
                     {item.content}
@@ -586,10 +558,7 @@ export default function ChatPage() {
                 {item.attachments?.map((path) => (
                   <div
                     key={path}
-                    style={{
-                      marginTop: '10px',
-                      marginBottom: '10px',
-                    }}
+                    style={{ marginTop: '8px', marginBottom: '8px' }}
                   >
                     {imageUrls[path] ? (
                       <a
@@ -597,33 +566,37 @@ export default function ChatPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{
-                          display: 'inline-block',
-                          maxWidth: '100%',
+                          display: 'block',
+                          width: '100%',
+                          maxWidth: '360px',
                         }}
                       >
                         <img
                           src={imageUrls[path]}
-                          alt="چیٹ میں بھیجی گئی تصویر"
+                          alt="چیٹ میں بھیجی گئی پروڈکٹ تصویر"
                           loading="lazy"
                           style={{
                             display: 'block',
-                            maxWidth: '100%',
-                            width: 'auto',
-                            maxHeight: '320px',
+                            width: '100%',
+                            maxWidth: '360px',
+                            maxHeight: '300px',
+                            height: 'auto',
                             objectFit: 'contain',
-                            borderRadius: '10px',
+                            objectPosition: 'right center',
+                            borderRadius: '9px',
                             border: '1px solid #e5e7eb',
+                            background: '#fff',
                           }}
                         />
                       </a>
                     ) : (
                       <div
                         style={{
-                          padding: '12px',
+                          padding: '10px',
                           color: '#777',
                           background: '#f3f6f4',
                           borderRadius: '8px',
-                          fontSize: '12px',
+                          fontSize: '11px',
                         }}
                       >
                         تصویر لوڈ ہو رہی ہے...
@@ -634,9 +607,9 @@ export default function ChatPage() {
 
                 <div
                   style={{
-                    fontSize: '11px',
+                    fontSize: '10px',
                     color: '#89938d',
-                    marginTop: '8px',
+                    marginTop: '6px',
                   }}
                 >
                   {new Date(item.created_at).toLocaleString('ur-PK')}
@@ -646,13 +619,13 @@ export default function ChatPage() {
           )}
         </section>
 
-        {/* مستقل نیچے رہنے والا میسج باکس */}
+        {/* مختصر پیغام اور تصویر بھیجنے کا حصہ */}
         <form
           onSubmit={sendMessage}
           style={{
             flexShrink: 0,
-            padding: '12px 14px',
-            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+            padding: '8px 10px',
+            paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
             borderTop: '1px solid #eee',
             background: '#fff',
           }}
@@ -661,30 +634,35 @@ export default function ChatPage() {
             htmlFor="chat-message"
             style={{
               display: 'block',
-              marginBottom: '7px',
+              marginBottom: '5px',
               fontWeight: 600,
-              fontSize: 14,
+              fontSize: '12px',
             }}
           >
-            اپنا پیغام لکھیں یا تصویر کا کیپشن لکھیں
+            اپنا پیغام لکھیں
           </label>
 
           <textarea
+            ref={textareaRef}
             id="chat-message"
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={handleMessageChange}
             maxLength={5000}
-            rows={3}
-            placeholder="پروڈکٹ، قیمت، مقدار یا تصویر کے متعلق بات کریں..."
+            rows={1}
+            placeholder="پروڈکٹ، قیمت یا مقدار کے متعلق بات کریں..."
             style={{
+              display: 'block',
               width: '100%',
+              minHeight: '42px',
+              maxHeight: '100px',
               boxSizing: 'border-box',
-              padding: '11px',
+              padding: '10px',
               border: '1px solid #dce3df',
-              borderRadius: '10px',
+              borderRadius: '9px',
               resize: 'none',
+              overflowY: 'auto',
               fontFamily: 'inherit',
-              fontSize: '14px',
+              fontSize: '13px',
               lineHeight: 1.6,
             }}
           />
@@ -703,12 +681,11 @@ export default function ChatPage() {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '8px',
-              marginTop: '8px',
-              flexWrap: 'wrap',
+              gap: '7px',
+              marginTop: '7px',
             }}
           >
-            <small style={{ color: '#888' }}>
+            <small style={{ color: '#888', fontSize: '10px' }}>
               {message.length}/5000
             </small>
 
@@ -716,7 +693,7 @@ export default function ChatPage() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
+                gap: '7px',
               }}
             >
               <button
@@ -727,52 +704,20 @@ export default function ChatPage() {
                   background: '#edf7f1',
                   color: '#176b4b',
                   border: '1px solid #b8d9c6',
-                  borderRadius: '9px',
-                  padding: '11px 13px',
+                  borderRadius: '8px',
+                  padding: '9px 12px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '7px',
+                  gap: '6px',
                   cursor: uploadingImage || sending ? 'not-allowed' : 'pointer',
                   opacity: uploadingImage || sending ? 0.6 : 1,
                   fontFamily: 'inherit',
-                  }}
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
               >
-                <Send size={17} />
-                {sending ? 'بھیجا جا رہا ہے...' : 'پیغام بھیجیں'}
-              </button>
-            </div>
-          </div>
-
-          <small
-            style={{
-              display: 'block',
-              color: '#888',
-              marginTop: '7px',
-              fontSize: '11px',
-            }}
-          >
-            صرف JPG، PNG اور WebP تصاویر، زیادہ سے زیادہ 5 MB۔
-            تصویر کے ساتھ اوپر لکھا ہوا متن بھی کیپشن کے طور پر بھیجا جائے گا۔
-          </small>
-
-          {notice && (
-            <div
-              role="status"
-              style={{
-                marginTop: '9px',
-                padding: '9px',
-                borderRadius: '9px',
-                background: '#fff5df',
-                color: '#79520b',
-                fontSize: '12px',
-              }}
-            >
-              {notice}
-            </div>
-          )}
-        </form>
-      </div>
-    </main>
-  );
-}
-              
+                {uploadingImage ? (
+                  <Loader2 size={16} />
+                ) : (
+                  <ImagePlus size={16} />
+                )}
