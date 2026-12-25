@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   MessageCircle,
   Headset,
+  ChevronLeft,
 } from 'lucide-react';
 
 type ChatMessage = {
@@ -152,7 +153,9 @@ export default function ChatPage() {
       }
 
       if (!result.supportConversationId) {
-        setNotice('سپورٹ گفتگو کی شناخت موصول نہیں ہوئی۔ دوبارہ کوشش کریں۔');
+        setNotice(
+          'سپورٹ گفتگو کی شناخت موصول نہیں ہوئی۔ دوبارہ کوشش کریں۔'
+        );
         return;
       }
 
@@ -209,7 +212,7 @@ export default function ChatPage() {
           </div>
 
           <Link
-            href="/"
+            href="/chat"
             style={{
               color: '#fff',
               textDecoration: 'none',
@@ -219,9 +222,90 @@ export default function ChatPage() {
             }}
           >
             <ArrowRight size={17} />
-            مارکیٹ واپس جائیں
+            تمام گفتگوئیں
           </Link>
         </header>
+
+        {/* Admin Support Banner */}
+        <div
+          style={{
+            padding: '14px',
+            background: '#ecfdf3',
+            borderBottom: '1px solid #d1fae5',
+          }}
+        >
+          <button
+            type="button"
+            onClick={requestSupport}
+            disabled={supportLoading}
+            style={{
+              width: '100%',
+              padding: '16px',
+              border: '1px solid #86c9a3',
+              background: 'linear-gradient(135deg, #15803d, #166534)',
+              color: '#fff',
+              borderRadius: '13px',
+              cursor: supportLoading ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              opacity: supportLoading ? 0.7 : 1,
+              textAlign: 'right',
+              fontFamily: 'inherit',
+            }}
+          >
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+              }}
+            >
+              <span
+                style={{
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.18)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Headset size={25} />
+              </span>
+
+              <span>
+                <strong
+                  style={{
+                    display: 'block',
+                    fontSize: 16,
+                    marginBottom: 5,
+                  }}
+                >
+                  {supportLoading
+                    ? 'درخواست بھیجی جا رہی ہے...'
+                    : 'بازار ایڈمن سے مدد حاصل کریں'}
+                </strong>
+
+                <small
+                  style={{
+                    display: 'block',
+                    fontSize: 12,
+                    opacity: 0.9,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  کسی مسئلے یا شکایت کی صورت میں ہم سے رابطہ کریں۔
+                </small>
+              </span>
+            </span>
+
+            <ChevronLeft size={23} />
+          </button>
+        </div>
 
         <div
           style={{
@@ -443,39 +527,6 @@ export default function ChatPage() {
             </button>
           </div>
         </form>
-
-        <div
-          style={{
-            padding: '14px 16px',
-            background: '#f7f8f7',
-            borderTop: '1px solid #eee',
-          }}
-        >
-          <button
-            type="button"
-            onClick={requestSupport}
-            disabled={supportLoading}
-            style={{
-              width: '100%',
-              padding: '12px',
-              border: '1px solid #d6ded9',
-              background: '#fff',
-              color: '#315844',
-              borderRadius: '9px',
-              cursor: supportLoading ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              gap: '8px',
-              opacity: supportLoading ? 0.6 : 1,
-            }}
-          >
-            <Headset size={18} />
-            {supportLoading
-              ? 'درخواست بھیجی جا رہی ہے...'
-              : 'بازار ایڈمن سے مدد طلب کریں'}
-          </button>
-        </div>
       </div>
     </main>
   );
