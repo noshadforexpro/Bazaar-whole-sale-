@@ -34,7 +34,8 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [supportLoading, setSupportLoading] = useState(false);
   const [notice, setNotice] = useState('');
-  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const messagesRef = useRef<HTMLDivElement>(null);
 
   const loadMessages = useCallback(async () => {
     try {
@@ -73,8 +74,16 @@ export default function ChatPage() {
     return () => clearInterval(interval);
   }, [loadMessages]);
 
+  // صرف پیغامات والا حصہ نیچے اسکرول ہوگا
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const container = messagesRef.current;
+
+    if (container) {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
   }, [messages]);
 
   const sendMessage = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -171,24 +180,36 @@ export default function ChatPage() {
     <main
       dir="rtl"
       style={{
-        minHeight: '100vh',
+        height: '100vh',
+        height: '100dvh',
+        width: '100%',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
         background: '#f3f6f8',
-        padding: '20px 12px',
+        padding: '10px 12px',
       }}
     >
       <div
         style={{
+          width: '100%',
           maxWidth: '850px',
+          height: '100%',
+          minHeight: 0,
+          boxSizing: 'border-box',
           margin: '0 auto',
           background: '#fff',
           borderRadius: '16px',
           overflow: 'hidden',
           boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
+        {/* مستقل اوپر رہنے والا ہیڈر */}
         <header
           style={{
-            padding: '18px',
+            flexShrink: 0,
+            padding: '16px 18px',
             background: '#123d32',
             color: '#fff',
             display: 'flex',
@@ -226,10 +247,11 @@ export default function ChatPage() {
           </Link>
         </header>
 
-        {/* Admin Support Banner */}
+        {/* مستقل اوپر رہنے والا سبز ایڈمن سپورٹ بینر */}
         <div
           style={{
-            padding: '14px',
+            flexShrink: 0,
+            padding: '12px 14px',
             background: '#ecfdf3',
             borderBottom: '1px solid #d1fae5',
           }}
@@ -240,7 +262,7 @@ export default function ChatPage() {
             disabled={supportLoading}
             style={{
               width: '100%',
-              padding: '16px',
+              padding: '14px',
               border: '1px solid #86c9a3',
               background: 'linear-gradient(135deg, #15803d, #166534)',
               color: '#fff',
@@ -307,15 +329,17 @@ export default function ChatPage() {
           </button>
         </div>
 
+        {/* مستقل سکیورٹی نوٹس */}
         <div
           style={{
-            padding: '12px 16px',
+            flexShrink: 0,
+            padding: '10px 14px',
             background: '#edf7f1',
             color: '#246044',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            fontSize: '13px',
+            fontSize: '12px',
           }}
         >
           <ShieldCheck size={18} />
@@ -323,15 +347,16 @@ export default function ChatPage() {
           کے فلٹر لاگو ہیں۔
         </div>
 
+        {/* گفتگو کا عنوان اور ریفریش بٹن */}
         <div
           style={{
-            padding: '14px 16px',
+            flexShrink: 0,
+            padding: '11px 16px',
             borderBottom: '1px solid #eee',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '10px',
-            flexWrap: 'wrap',
           }}
         >
           <b>مکمل گفتگو</b>
@@ -348,6 +373,7 @@ export default function ChatPage() {
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
+              fontFamily: 'inherit',
             }}
           >
             <RefreshCw size={15} />
@@ -355,12 +381,16 @@ export default function ChatPage() {
           </button>
         </div>
 
+        {/* صرف یہی حصہ اسکرول ہوگا */}
         <section
+          ref={messagesRef}
           style={{
-            minHeight: '350px',
-            maxHeight: '550px',
+            flex: 1,
+            minHeight: 0,
             overflowY: 'auto',
-            padding: '18px',
+            overscrollBehavior: 'contain',
+            WebkitOverflowScrolling: 'touch',
+            padding: '16px',
             background: '#f8faf9',
           }}
         >
@@ -372,7 +402,7 @@ export default function ChatPage() {
             <div
               style={{
                 textAlign: 'center',
-                padding: '55px 10px',
+                padding: '45px 10px',
                 color: '#777',
               }}
             >
@@ -434,39 +464,26 @@ export default function ChatPage() {
               </article>
             ))
           )}
-
-          <div ref={bottomRef} />
         </section>
 
-        {notice && (
-          <div
-            role="status"
-            style={{
-              margin: '12px',
-              padding: '12px',
-              borderRadius: '9px',
-              background: '#fff5df',
-              color: '#79520b',
-              fontSize: '13px',
-            }}
-          >
-            {notice}
-          </div>
-        )}
-
+        {/* مستقل نیچے رہنے والا میسج باکس */}
         <form
           onSubmit={sendMessage}
           style={{
-            padding: '16px',
+            flexShrink: 0,
+            padding: '12px 14px',
+            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
             borderTop: '1px solid #eee',
+            background: '#fff',
           }}
         >
           <label
             htmlFor="chat-message"
             style={{
               display: 'block',
-              marginBottom: '8px',
+              marginBottom: '7px',
               fontWeight: 600,
+              fontSize: 14,
             }}
           >
             اپنا پیغام لکھیں
@@ -477,18 +494,18 @@ export default function ChatPage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             maxLength={5000}
-            rows={4}
+            rows={3}
             placeholder="سیلر سے پروڈکٹ، قیمت یا مقدار کے متعلق بات کریں..."
             style={{
               width: '100%',
               boxSizing: 'border-box',
-              padding: '13px',
+              padding: '11px',
               border: '1px solid #dce3df',
               borderRadius: '10px',
-              resize: 'vertical',
+              resize: 'none',
               fontFamily: 'inherit',
-              fontSize: '15px',
-              lineHeight: 1.7,
+              fontSize: '14px',
+              lineHeight: 1.6,
             }}
           />
 
@@ -498,8 +515,7 @@ export default function ChatPage() {
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: '10px',
-              marginTop: '10px',
-              flexWrap: 'wrap',
+              marginTop: '8px',
             }}
           >
             <small style={{ color: '#888' }}>
@@ -514,18 +530,35 @@ export default function ChatPage() {
                 color: '#fff',
                 border: 0,
                 borderRadius: '9px',
-                padding: '12px 22px',
+                padding: '11px 20px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
                 cursor: sending || !message.trim() ? 'not-allowed' : 'pointer',
                 opacity: sending || !message.trim() ? 0.6 : 1,
+                fontFamily: 'inherit',
               }}
             >
               <Send size={17} />
               {sending ? 'بھیجا جا رہا ہے...' : 'پیغام بھیجیں'}
             </button>
           </div>
+
+          {notice && (
+            <div
+              role="status"
+              style={{
+                marginTop: '9px',
+                padding: '9px',
+                borderRadius: '9px',
+                background: '#fff5df',
+                color: '#79520b',
+                fontSize: '12px',
+              }}
+            >
+              {notice}
+            </div>
+          )}
         </form>
       </div>
     </main>
