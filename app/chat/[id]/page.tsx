@@ -721,3 +721,67 @@ export default function ChatPage() {
                 ) : (
                   <ImagePlus size={16} />
                 )}
+>
+                {uploadingImage ? 'تصویر اپ لوڈ ہو رہی ہے...' : 'تصویر منتخب کریں'}
+              </button>
+
+              <button
+                type="submit"
+                disabled={sending || uploadingImage || !message.trim()}
+                style={{
+                  background: '#176b4b',
+                  color: '#fff',
+                  border: 0,
+                  borderRadius: '8px',
+                  padding: '9px 13px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor:
+                    sending || uploadingImage || !message.trim()
+                      ? 'not-allowed'
+                      : 'pointer',
+                  opacity:
+                    sending || uploadingImage || !message.trim() ? 0.6 : 1,
+                  fontFamily: 'inherit',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                <Send size={15} />
+                {sending ? 'بھیجا جا رہا ہے...' : 'پیغام بھیجیں'}
+              </button>
+            </div>
+          </div>
+
+          <small
+            style={{
+              display: 'block',
+              color: '#999',
+              marginTop: '5px',
+              fontSize: '10px',
+            }}
+          >
+            JPG، PNG اور WebP تصاویر، زیادہ سے زیادہ 5 MB۔
+          </small>
+
+          {notice && (
+            <div
+              role="status"
+              style={{
+                marginTop: '7px',
+                padding: '8px',
+                borderRadius: '8px',
+                background: '#fff5df',
+                color: '#79520b',
+                fontSize: '11px',
+              }}
+            >
+              {notice}
+            </div>
+          )}
+        </form>
+      </div>
+    </main>
+  );
+}
