@@ -721,7 +721,7 @@ export default function ChatPage() {
                 ) : (
                   <ImagePlus size={16} />
                 )}
->
+
                 {uploadingImage ? 'تصویر اپ لوڈ ہو رہی ہے...' : 'تصویر منتخب کریں'}
               </button>
 
