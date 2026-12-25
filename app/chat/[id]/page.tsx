@@ -11,6 +11,8 @@ import {
   MessageCircle,
   Headset,
   ChevronLeft,
+  ImagePlus,
+  Loader2,
 } from 'lucide-react';
 
 type ChatMessage = {
@@ -32,10 +34,68 @@ export default function ChatPage() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [supportLoading, setSupportLoading] = useState(false);
   const [notice, setNotice] = useState('');
+  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
 
   const messagesRef = useRef<HTMLDivElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const imageUrlsRef = useRef<Record<string, string>>({});
+  const latestMessagesRef = useRef<ChatMessage[]>([]);
+
+  // محفوظ تصاویر کے عارضی لنکس حاصل کریں
+  const refreshImageUrls = useCallback(
+    async (messageList: ChatMessage[], force = false) => {
+      const paths = Array.from(
+        new Set(
+          messageList.flatMap((item) => item.attachments ?? [])
+        )
+      );
+
+      const pathsToLoad = paths.filter(
+        (path) => force || !imageUrlsRef.current[path]
+      );
+
+      if (pathsToLoad.length === 0) return;
+
+      const results = await Promise.all(
+        pathsToLoad.map(async (path) => {
+          try {
+            const response = await fetch(
+              `/api/conversations/${conversationId}/attachments?path=${encodeURIComponent(path)}`,
+              { cache: 'no-store' }
+            );
+
+            if (!response.ok) return null;
+
+            const result = await response.json();
+
+            if (!result.success || !result.url) return null;
+
+            return {
+              path,
+              url: result.url as string,
+            };
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      const updated = { ...imageUrlsRef.current };
+
+      for (const result of results) {
+        if (result) {
+          updated[result.path] = result.url;
+        }
+      }
+
+      imageUrlsRef.current = updated;
+      setImageUrls(updated);
+    },
+    [conversationId]
+  );
 
   const loadMessages = useCallback(async () => {
     try {
@@ -56,13 +116,18 @@ export default function ChatPage() {
         return;
       }
 
-      setMessages(result.messages ?? []);
+      const loadedMessages: ChatMessage[] = result.messages ?? [];
+
+      latestMessagesRef.current = loadedMessages;
+      setMessages(loadedMessages);
+
+      await refreshImageUrls(loadedMessages);
     } catch {
       setNotice('سرور سے رابطہ نہیں ہو سکا۔');
     } finally {
       setLoading(false);
     }
-  }, [conversationId, router]);
+  }, [conversationId, router, refreshImageUrls]);
 
   useEffect(() => {
     loadMessages();
@@ -73,6 +138,15 @@ export default function ChatPage() {
 
     return () => clearInterval(interval);
   }, [loadMessages]);
+
+  // پانچ منٹ کے لنکس ختم ہونے سے پہلے تازہ کریں
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refreshImageUrls(latestMessagesRef.current, true);
+    }, 240000);
+
+    return () => clearInterval(interval);
+  }, [refreshImageUrls]);
 
   // صرف پیغامات والا حصہ نیچے اسکرول ہوگا
   useEffect(() => {
@@ -126,6 +200,70 @@ export default function ChatPage() {
       setNotice('پیغام بھیجنے میں مسئلہ پیش آیا۔');
     } finally {
       setSending(false);
+    }
+  };
+
+  // تصویر اپ لوڈ کریں
+  const handleImageChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setNotice('صرف JPG، PNG اور WebP تصاویر کی اجازت ہے۔');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+      setNotice('تصویر خالی ہے یا 5 MB سے بڑی ہے۔');
+      e.target.value = '';
+      return;
+    }
+
+    try {
+      setUploadingImage(true);
+      setNotice('');
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('caption', message.trim());
+
+      const response = await fetch(
+        `/api/conversations/${conversationId}/attachments`,
+        {
+          method: 'POST',
+          body: formData,
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        setNotice(result.error || 'تصویر اپ لوڈ نہیں ہو سکی۔');
+        return;
+      }
+
+      setMessage('');
+      await loadMessages();
+    } catch {
+      setNotice('تصویر اپ لوڈ کرنے میں مسئلہ پیش آیا۔');
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
     }
   };
 
@@ -246,7 +384,7 @@ export default function ChatPage() {
           </Link>
         </header>
 
-        {/* مستقل اوپر رہنے والا سبز ایڈمن سپورٹ بینر */}
+        {/* ایڈمن سپورٹ بینر */}
         <div
           style={{
             flexShrink: 0,
@@ -328,7 +466,7 @@ export default function ChatPage() {
           </button>
         </div>
 
-        {/* مستقل سکیورٹی نوٹس */}
+        {/* سکیورٹی نوٹس */}
         <div
           style={{
             flexShrink: 0,
@@ -346,7 +484,7 @@ export default function ChatPage() {
           کے فلٹر لاگو ہیں۔
         </div>
 
-        {/* گفتگو کا عنوان اور ریفریش بٹن */}
+        {/* گفتگو کا عنوان */}
         <div
           style={{
             flexShrink: 0,
@@ -380,7 +518,7 @@ export default function ChatPage() {
           </button>
         </div>
 
-        {/* صرف یہی حصہ اسکرول ہوگا */}
+        {/* پیغامات اور تصاویر */}
         <section
           ref={messagesRef}
           style={{
@@ -445,11 +583,54 @@ export default function ChatPage() {
                   </p>
                 )}
 
-                {item.attachments?.length > 0 && (
-                  <small style={{ color: '#667' }}>
-                    اس پیغام کے ساتھ {item.attachments.length} منسلکہ فائلیں ہیں۔
-                  </small>
-                )}
+                {item.attachments?.map((path) => (
+                  <div
+                    key={path}
+                    style={{
+                      marginTop: '10px',
+                      marginBottom: '10px',
+                    }}
+                  >
+                    {imageUrls[path] ? (
+                      <a
+                        href={imageUrls[path]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: 'inline-block',
+                          maxWidth: '100%',
+                        }}
+                      >
+                        <img
+                          src={imageUrls[path]}
+                          alt="چیٹ میں بھیجی گئی تصویر"
+                          loading="lazy"
+                          style={{
+                            display: 'block',
+                            maxWidth: '100%',
+                            width: 'auto',
+                            maxHeight: '320px',
+                            objectFit: 'contain',
+                            borderRadius: '10px',
+                            border: '1px solid #e5e7eb',
+                          }}
+                        />
+                      </a>
+                    ) : (
+                      <div
+                        style={{
+                          padding: '12px',
+                          color: '#777',
+                          background: '#f3f6f4',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        تصویر لوڈ ہو رہی ہے...
+                      </div>
+                    )}
+                  </div>
+                ))}
 
                 <div
                   style={{
@@ -485,7 +666,7 @@ export default function ChatPage() {
               fontSize: 14,
             }}
           >
-            اپنا پیغام لکھیں
+            اپنا پیغام لکھیں یا تصویر کا کیپشن لکھیں
           </label>
 
           <textarea
@@ -494,7 +675,7 @@ export default function ChatPage() {
             onChange={(e) => setMessage(e.target.value)}
             maxLength={5000}
             rows={3}
-            placeholder="سیلر سے پروڈکٹ، قیمت یا مقدار کے متعلق بات کریں..."
+            placeholder="پروڈکٹ، قیمت، مقدار یا تصویر کے متعلق بات کریں..."
             style={{
               width: '100%',
               boxSizing: 'border-box',
@@ -508,58 +689,51 @@ export default function ChatPage() {
             }}
           />
 
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageChange}
+            disabled={uploadingImage || sending}
+            style={{ display: 'none' }}
+          />
+
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '10px',
+              gap: '8px',
               marginTop: '8px',
+              flexWrap: 'wrap',
             }}
           >
             <small style={{ color: '#888' }}>
               {message.length}/5000
             </small>
 
-            <button
-              type="submit"
-              disabled={sending || !message.trim()}
+            <div
               style={{
-                background: '#176b4b',
-                color: '#fff',
-                border: 0,
-                borderRadius: '9px',
-                padding: '11px 20px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                cursor: sending || !message.trim() ? 'not-allowed' : 'pointer',
-                opacity: sending || !message.trim() ? 0.6 : 1,
-                fontFamily: 'inherit',
               }}
             >
-              <Send size={17} />
-              {sending ? 'بھیجا جا رہا ہے...' : 'پیغام بھیجیں'}
-            </button>
-          </div>
-
-          {notice && (
-            <div
-              role="status"
-              style={{
-                marginTop: '9px',
-                padding: '9px',
-                borderRadius: '9px',
-                background: '#fff5df',
-                color: '#79520b',
-                fontSize: '12px',
-              }}
-            >
-              {notice}
-            </div>
-          )}
-        </form>
-      </div>
-    </main>
-  );
-}
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={uploadingImage || sending}
+                style={{
+                  background: '#edf7f1',
+                  color: '#176b4b',
+                  border: '1px solid #b8d9c6',
+                  borderRadius: '9px',
+                  padding: '11px 13px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  cursor: uploadingImage || sending ? 'not-allowed' : 'pointer',
+                  opacity: uploadingImage || sending ? 0.6 : 1,
+                  fontFamily: 'inherit',
+                }}
+              >
