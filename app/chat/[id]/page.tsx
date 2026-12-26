@@ -1309,4 +1309,317 @@ export default function ChatPage() {
                           </div>
 
                           <button
-                            type="sub
+                            type="submit"
+                            disabled={orderSending}
+                            style={{
+                              width: '100%',
+                              padding: '12px',
+                              border: 0,
+                              borderRadius: '8px',
+                              background: '#176b4b',
+                              color: '#fff',
+                              fontFamily: 'inherit',
+                              fontSize: '13px',
+                              fontWeight: 700,
+                              cursor: orderSending ? 'not-allowed' : 'pointer',
+                              opacity: orderSending ? 0.6 : 1,
+                            }}
+                          >
+                            {orderSending
+                              ? 'آرڈر بنایا جا رہا ہے...'
+                              : 'آرڈر کی تصدیق اور تخلیق کریں'}
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* عام چیٹ پیغامات */}
+          {loading ? (
+            <p style={{ textAlign: 'center', color: '#777', fontSize: '13px' }}>
+              گفتگو لوڈ ہو رہی ہے...
+            </p>
+          ) : messages.length === 0 ? (
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '25px 10px',
+                color: '#777',
+              }}
+            >
+              <MessageCircle size={34} />
+              <p>ابھی کوئی پیغام موجود نہیں۔</p>
+              <small>اپنا پہلا پیغام بھیج کر گفتگو شروع کریں۔</small>
+            </div>
+          ) : (
+            messages.map((item) => (
+              <article
+                key={item.id}
+                style={{
+                  background: '#fff',
+                  border: '1px solid #e7ece9',
+                  borderRadius: '11px',
+                  padding: '10px',
+                  marginBottom: '10px',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '10px',
+                    color: '#718078',
+                    marginBottom: '6px',
+                    wordBreak: 'break-all',
+                  }}
+                >
+                  بھیجنے والے کی شناخت: {item.sender_id}
+                </div>
+
+                {item.content && (
+                  <p
+                    style={{
+                      margin: '0 0 8px',
+                      lineHeight: 1.7,
+                      whiteSpace: 'pre-wrap',
+                      color: '#24342c',
+                      fontSize: '13px',
+                    }}
+                  >
+                    {item.content}
+                  </p>
+                )}
+
+                {item.attachments?.map((path) => (
+                  <div
+                    key={path}
+                    style={{ marginTop: '8px', marginBottom: '8px' }}
+                  >
+                    {imageUrls[path] ? (
+                      <a
+                        href={imageUrls[path]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: 'block',
+                          width: '100%',
+                          maxWidth: '360px',
+                        }}
+                      >
+                        <img
+                          src={imageUrls[path]}
+                          alt="چیٹ میں بھیجی گئی پروڈکٹ تصویر"
+                          loading="lazy"
+                          style={{
+                            display: 'block',
+                            width: '100%',
+                            maxWidth: '360px',
+                            maxHeight: '300px',
+                            height: 'auto',
+                            objectFit: 'contain',
+                            objectPosition: 'right center',
+                            borderRadius: '9px',
+                            border: '1px solid #e5e7eb',
+                            background: '#fff',
+                          }}
+                        />
+                      </a>
+                    ) : (
+                      <div
+                        style={{
+                          padding: '10px',
+                          color: '#777',
+                          background: '#f3f6f4',
+                          borderRadius: '8px',
+                          fontSize: '11px',
+                        }}
+                      >
+                        تصویر لوڈ ہو رہی ہے...
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                <div
+                  style={{
+                    fontSize: '10px',
+                    color: '#89938d',
+                    marginTop: '6px',
+                  }}
+                >
+                  {new Date(item.created_at).toLocaleString('ur-PK')}
+                </div>
+              </article>
+            ))
+          )}
+        </section>
+
+        <form
+          onSubmit={sendMessage}
+          style={{
+            flexShrink: 0,
+            padding: '8px 10px',
+            paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+            borderTop: '1px solid #eee',
+            background: '#fff',
+          }}
+        >
+          <label
+            htmlFor="chat-message"
+            style={{
+              display: 'block',
+              marginBottom: '5px',
+              fontWeight: 600,
+              fontSize: '12px',
+            }}
+          >
+            اپنا پیغام لکھیں
+          </label>
+
+          <textarea
+            ref={textareaRef}
+            id="chat-message"
+            value={message}
+            onChange={handleMessageChange}
+            maxLength={5000}
+            rows={1}
+            placeholder="پروڈکٹ، قیمت یا مقدار کے متعلق بات کریں..."
+            style={{
+              display: 'block',
+              width: '100%',
+              minHeight: '42px',
+              maxHeight: '100px',
+              boxSizing: 'border-box',
+              padding: '10px',
+              border: '1px solid #dce3df',
+              borderRadius: '9px',
+              resize: 'none',
+              overflowY: 'auto',
+              fontFamily: 'inherit',
+              fontSize: '13px',
+              lineHeight: 1.6,
+            }}
+          />
+
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageChange}
+            disabled={uploadingImage || sending}
+            style={{ display: 'none' }}
+          />
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '7px',
+              marginTop: '7px',
+            }}
+          >
+            <small style={{ color: '#888', fontSize: '10px' }}>
+              {message.length}/5000
+            </small>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '7px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={uploadingImage || sending}
+                style={{
+                  background: '#edf7f1',
+                  color: '#176b4b',
+                  border: '1px solid #b8d9c6',
+                  borderRadius: '8px',
+                  padding: '9px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: uploadingImage || sending ? 'not-allowed' : 'pointer',
+                  opacity: uploadingImage || sending ? 0.6 : 1,
+                  fontFamily: 'inherit',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                {uploadingImage ? (
+                  <Loader2 size={16} />
+                ) : (
+                  <ImagePlus size={16} />
+                )}
+
+                {uploadingImage
+                  ? 'تصویر اپ لوڈ ہو رہی ہے...'
+                  : 'تصویر منتخب کریں'}
+              </button>
+
+              <button
+                type="submit"
+                disabled={sending || uploadingImage || !message.trim()}
+                style={{
+                  background: '#176b4b',
+                  color: '#fff',
+                  border: 0,
+                  borderRadius: '8px',
+                  padding: '9px 13px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor:
+                    sending || uploadingImage || !message.trim()
+                      ? 'not-allowed'
+                      : 'pointer',
+                  opacity:
+                    sending || uploadingImage || !message.trim() ? 0.6 : 1,
+                  fontFamily: 'inherit',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                <Send size={15} />
+                {sending ? 'بھیجا جا رہا ہے...' : 'پیغام بھیجیں'}
+              </button>
+            </div>
+          </div>
+
+          <small
+            style={{
+              display: 'block',
+              color: '#999',
+              marginTop: '5px',
+              fontSize: '10px',
+            }}
+          >
+            JPG، PNG اور WebP تصاویر، زیادہ سے زیادہ 5 MB۔
+          </small>
+
+          {notice && (
+            <div
+              role="status"
+              style={{
+                marginTop: '7px',
+                padding: '8px',
+                borderRadius: '8px',
+                background: '#fff5df',
+                color: '#79520b',
+                fontSize: '11px',
+              }}
+            >
+              {notice}
+            </div>
+          )}
+        </form>
+      </div>
+    </main>
+  );
+}
