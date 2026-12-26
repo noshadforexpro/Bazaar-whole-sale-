@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import ChatNotification from './chat-notification';
 import AdminNotificationBell from './admin-notification-bell';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
