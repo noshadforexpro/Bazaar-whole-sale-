@@ -13,6 +13,11 @@ import {
   ChevronLeft,
   ImagePlus,
   Loader2,
+  Handshake,
+  CheckCircle,
+  XCircle,
+  ShoppingCart,
+  Tag,
 } from 'lucide-react';
 
 type ChatMessage = {
@@ -23,6 +28,44 @@ type ChatMessage = {
   attachments: string[];
   moderation_status: string;
   created_at: string;
+};
+
+type DealOffer = {
+  id: string;
+  conversation_id: string;
+  product_id: string;
+  buyer_id: string;
+  seller_id: string;
+  offer_price_paisa: number;
+  status: 'pending' | 'accepted' | 'rejected' | 'superseded' | 'ordered';
+  accepted_at: string | null;
+  order_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type ShippingForm = {
+  quantity: string;
+  shipping_name: string;
+  shipping_phone: string;
+  shipping_address: string;
+  shipping_city: string;
+  buyer_note: string;
+};
+
+const money = (paisa: number) =>
+  new Intl.NumberFormat('ur-PK', {
+    style: 'currency',
+    currency: 'PKR',
+    maximumFractionDigits: 2,
+  }).format(paisa / 100);
+
+const statusLabel: Record<string, string> = {
+  pending: 'خریدار کے جواب کا انتظار',
+  accepted: 'قیمت قبول ہو گئی',
+  rejected: 'آفر مسترد ہو گئی',
+  superseded: 'نئی آفر کی وجہ سے ختم',
+  ordered: 'آرڈر بن چکا ہے',
 };
 
 export default function ChatPage() {
@@ -38,6 +81,25 @@ export default function ChatPage() {
   const [supportLoading, setSupportLoading] = useState(false);
   const [notice, setNotice] = useState('');
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+
+  const [offers, setOffers] = useState<DealOffer[]>([]);
+  const [currentUserId, setCurrentUserId] = useState('');
+  const [userRole, setUserRole] = useState('');
+  const [offersLoading, setOffersLoading] = useState(true);
+  const [offerPrice, setOfferPrice] = useState('');
+  const [offerSending, setOfferSending] = useState(false);
+  const [offerActionId, setOfferActionId] = useState('');
+  const [orderOfferId, setOrderOfferId] = useState('');
+  const [orderSending, setOrderSending] = useState(false);
+
+  const [shipping, setShipping] = useState<ShippingForm>({
+    quantity: '1',
+    shipping_name: '',
+    shipping_phone: '',
+    shipping_address: '',
+    shipping_city: '',
+    buyer_note: '',
+  });
 
   const messagesRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -122,13 +184,47 @@ export default function ChatPage() {
     }
   }, [conversationId, router, refreshImageUrls]);
 
+  const loadOffers = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `/api/conversations/${conversationId}/offers`,
+        { cache: 'no-store' }
+      );
+
+      const result = await response.json();
+
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        setNotice(result.error || 'قیمت کی آفرز حاصل نہیں ہو سکیں۔');
+        return;
+      }
+
+      setOffers(result.offers ?? []);
+      setCurrentUserId(result.currentUserId ?? '');
+      setUserRole(result.role ?? '');
+    } catch {
+      setNotice('قیمت کی آفرز حاصل کرنے میں مسئلہ پیش آیا۔');
+    } finally {
+      setOffersLoading(false);
+    }
+  }, [conversationId, router]);
+
   useEffect(() => {
     loadMessages();
+    loadOffers();
 
-    const interval = setInterval(loadMessages, 5000);
+    const messageInterval = setInterval(loadMessages, 5000);
+    const offerInterval = setInterval(loadOffers, 5000);
 
-    return () => clearInterval(interval);
-  }, [loadMessages]);
+    return () => {
+      clearInterval(messageInterval);
+      clearInterval(offerInterval);
+    };
+  }, [loadMessages, loadOffers]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -314,6 +410,207 @@ export default function ChatPage() {
     }
   };
 
+  const createOffer = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    const price = Number(offerPrice);
+
+    if (!Number.isFinite(price) || price <= 0) {
+      setNotice('درست قیمت درج کریں۔');
+      return;
+    }
+
+    const paisa = Math.round(price * 100);
+
+    if (!Number.isSafeInteger(paisa) || paisa <= 0) {
+      setNotice('درج کردہ قیمت درست نہیں ہے۔');
+      return;
+    }
+
+    try {
+      setOfferSending(true);
+      setNotice('');
+
+      const response = await fetch(
+        `/api/conversations/${conversationId}/offers`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_offer',
+            offer_price_paisa: paisa,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        setNotice(result.error || 'قیمت کی آفر نہیں بھیجی جا سکی۔');
+        return;
+      }
+
+      setOfferPrice('');
+      setNotice('قیمت کی آفر کامیابی سے بھیج دی گئی ہے۔');
+      await loadOffers();
+    } catch {
+      setNotice('قیمت کی آفر بھیجنے میں مسئلہ پیش آیا۔');
+    } finally {
+      setOfferSending(false);
+    }
+  };
+
+  const respondToOffer = async (
+    offerId: string,
+    action: 'accept_offer' | 'reject_offer'
+  ) => {
+    if (offerActionId) return;
+
+    const confirmed = window.confirm(
+      action === 'accept_offer'
+        ? 'کیا آپ اس قیمت کو قبول کرتے ہیں؟ قبول ہونے کے بعد اسی قیمت پر آرڈر بنایا جا سکے گا۔'
+        : 'کیا آپ اس قیمت کی آفر مسترد کرنا چاہتے ہیں؟'
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setOfferActionId(offerId);
+      setNotice('');
+
+      const response = await fetch(
+        `/api/conversations/${conversationId}/offers`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            offer_id: offerId,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        setNotice(result.error || 'آفر پر کارروائی نہیں ہو سکی۔');
+        return;
+      }
+
+      setNotice(
+        action === 'accept_offer'
+          ? 'قیمت قبول ہو گئی ہے۔ اب آرڈر بنایا جا سکتا ہے۔'
+          : 'قیمت کی آفر مسترد کر دی گئی ہے۔'
+      );
+
+      await loadOffers();
+    } catch {
+      setNotice('آفر پر کارروائی کرتے ہوئے مسئلہ پیش آیا۔');
+    } finally {
+      setOfferActionId('');
+    }
+  };
+
+  const createOrder = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    const quantity = Number(shipping.quantity);
+
+    if (!Number.isSafeInteger(quantity) || quantity < 1) {
+      setNotice('درست آرڈر مقدار درج کریں۔');
+      return;
+    }
+
+    if (
+      !shipping.shipping_name.trim() ||
+      !shipping.shipping_phone.trim() ||
+      !shipping.shipping_address.trim() ||
+      !shipping.shipping_city.trim()
+    ) {
+      setNotice('آرڈر کے لیے تمام ضروری ڈیلیوری معلومات درج کریں۔');
+      return;
+    }
+
+    try {
+      setOrderSending(true);
+      setNotice('');
+
+      const response = await fetch(
+        `/api/conversations/${conversationId}/offers`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_order',
+            offer_id: orderOfferId,
+            quantity,
+            shipping_name: shipping.shipping_name.trim(),
+            shipping_phone: shipping.shipping_phone.trim(),
+            shipping_address: shipping.shipping_address.trim(),
+            shipping_city: shipping.shipping_city.trim(),
+            buyer_note: shipping.buyer_note.trim(),
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        setNotice(result.error || 'آرڈر نہیں بنایا جا سکا۔');
+        return;
+      }
+
+      if (!result.orderNumber) {
+        setNotice('آرڈر نمبر موصول نہیں ہوا۔ براہ کرم آرڈرز چیک کریں۔');
+        return;
+      }
+
+      router.push(
+        `/orders/success?number=${encodeURIComponent(result.orderNumber)}`
+      );
+    } catch {
+      setNotice('آرڈر بناتے وقت مسئلہ پیش آیا۔');
+    } finally {
+      setOrderSending(false);
+    }
+  };
+
+  const updateShipping = (
+    field: keyof ShippingForm,
+    value: string
+  ) => {
+    setShipping((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  };
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '10px',
+    border: '1px solid #d5ded9',
+    borderRadius: '8px',
+    fontFamily: 'inherit',
+    fontSize: '13px',
+    background: '#fff',
+  };
+
   return (
     <main
       dir="rtl"
@@ -342,7 +639,6 @@ export default function ChatPage() {
           flexDirection: 'column',
         }}
       >
-        {/* مختصر ہیڈر */}
         <header
           style={{
             flexShrink: 0,
@@ -384,7 +680,6 @@ export default function ChatPage() {
           </Link>
         </header>
 
-        {/* مختصر ایڈمن سپورٹ بینر */}
         <div
           style={{
             flexShrink: 0,
@@ -438,7 +733,6 @@ export default function ChatPage() {
           </button>
         </div>
 
-        {/* مختصر سکیورٹی نوٹس */}
         <div
           style={{
             flexShrink: 0,
@@ -455,7 +749,6 @@ export default function ChatPage() {
           گفتگو محفوظ ہے۔ رابطہ معلومات اور آف پلیٹ فارم رابطے کے فلٹر لاگو ہیں۔
         </div>
 
-        {/* گفتگو کا عنوان */}
         <div
           style={{
             flexShrink: 0,
@@ -470,7 +763,10 @@ export default function ChatPage() {
 
           <button
             type="button"
-            onClick={loadMessages}
+            onClick={() => {
+              loadMessages();
+              loadOffers();
+            }}
             style={{
               border: '1px solid #ddd',
               background: '#fff',
@@ -489,7 +785,6 @@ export default function ChatPage() {
           </button>
         </div>
 
-        {/* پیغامات اور بڑی تصاویر */}
         <section
           ref={messagesRef}
           style={{
@@ -502,286 +797,516 @@ export default function ChatPage() {
             background: '#f8faf9',
           }}
         >
-          {loading ? (
-            <p style={{ textAlign: 'center', color: '#777', fontSize: '13px' }}>
-              گفتگو لوڈ ہو رہی ہے...
-            </p>
-          ) : messages.length === 0 ? (
-            <div
-              style={{
-                textAlign: 'center',
-                padding: '35px 10px',
-                color: '#777',
-              }}
-            >
-              <MessageCircle size={34} />
-              <p>ابھی کوئی پیغام موجود نہیں۔</p>
-              <small>اپنا پہلا پیغام بھیج کر گفتگو شروع کریں۔</small>
-            </div>
-          ) : (
-            messages.map((item) => (
-              <article
-                key={item.id}
-                style={{
-                  background: '#fff',
-                  border: '1px solid #e7ece9',
-                  borderRadius: '11px',
-                  padding: '10px',
-                  marginBottom: '10px',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: '10px',
-                    color: '#718078',
-                    marginBottom: '6px',
-                    wordBreak: 'break-all',
-                  }}
-                >
-                  بھیجنے والے کی شناخت: {item.sender_id}
-                </div>
-
-                {item.content && (
-                  <p
-                    style={{
-                      margin: '0 0 8px',
-                      lineHeight: 1.7,
-                      whiteSpace: 'pre-wrap',
-                      color: '#24342c',
-                      fontSize: '13px',
-                    }}
-                  >
-                    {item.content}
-                  </p>
-                )}
-
-                {item.attachments?.map((path) => (
-                  <div
-                    key={path}
-                    style={{ marginTop: '8px', marginBottom: '8px' }}
-                  >
-                    {imageUrls[path] ? (
-                      <a
-                        href={imageUrls[path]}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          display: 'block',
-                          width: '100%',
-                          maxWidth: '360px',
-                        }}
-                      >
-                        <img
-                          src={imageUrls[path]}
-                          alt="چیٹ میں بھیجی گئی پروڈکٹ تصویر"
-                          loading="lazy"
-                          style={{
-                            display: 'block',
-                            width: '100%',
-                            maxWidth: '360px',
-                            maxHeight: '300px',
-                            height: 'auto',
-                            objectFit: 'contain',
-                            objectPosition: 'right center',
-                            borderRadius: '9px',
-                            border: '1px solid #e5e7eb',
-                            background: '#fff',
-                          }}
-                        />
-                      </a>
-                    ) : (
-                      <div
-                        style={{
-                          padding: '10px',
-                          color: '#777',
-                          background: '#f3f6f4',
-                          borderRadius: '8px',
-                          fontSize: '11px',
-                        }}
-                      >
-                        تصویر لوڈ ہو رہی ہے...
-                      </div>
-                    )}
-                  </div>
-                ))}
-
-                <div
-                  style={{
-                    fontSize: '10px',
-                    color: '#89938d',
-                    marginTop: '6px',
-                  }}
-                >
-                  {new Date(item.created_at).toLocaleString('ur-PK')}
-                </div>
-              </article>
-            ))
-          )}
-        </section>
-
-        {/* مختصر پیغام اور تصویر بھیجنے کا حصہ */}
-        <form
-          onSubmit={sendMessage}
-          style={{
-            flexShrink: 0,
-            padding: '8px 10px',
-            paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
-            borderTop: '1px solid #eee',
-            background: '#fff',
-          }}
-        >
-          <label
-            htmlFor="chat-message"
-            style={{
-              display: 'block',
-              marginBottom: '5px',
-              fontWeight: 600,
-              fontSize: '12px',
-            }}
-          >
-            اپنا پیغام لکھیں
-          </label>
-
-          <textarea
-            ref={textareaRef}
-            id="chat-message"
-            value={message}
-            onChange={handleMessageChange}
-            maxLength={5000}
-            rows={1}
-            placeholder="پروڈکٹ، قیمت یا مقدار کے متعلق بات کریں..."
-            style={{
-              display: 'block',
-              width: '100%',
-              minHeight: '42px',
-              maxHeight: '100px',
-              boxSizing: 'border-box',
-              padding: '10px',
-              border: '1px solid #dce3df',
-              borderRadius: '9px',
-              resize: 'none',
-              overflowY: 'auto',
-              fontFamily: 'inherit',
-              fontSize: '13px',
-              lineHeight: 1.6,
-            }}
-          />
-
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={handleImageChange}
-            disabled={uploadingImage || sending}
-            style={{ display: 'none' }}
-          />
-
+          {/* قیمت کی آفر کا نظام */}
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '7px',
-              marginTop: '7px',
+              background: '#fff',
+              border: '1px solid #dce8df',
+              borderRadius: '12px',
+              padding: '12px',
+              marginBottom: '14px',
             }}
           >
-            <small style={{ color: '#888', fontSize: '10px' }}>
-              {message.length}/5000
-            </small>
-
-            <div
+            <h2
               style={{
+                margin: '0 0 10px',
+                fontSize: '15px',
+                color: '#174d36',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '7px',
               }}
             >
-              <button
-                type="button"
-                onClick={() => imageInputRef.current?.click()}
-                disabled={uploadingImage || sending}
+              <Handshake size={19} />
+              قیمت پر بات چیت اور آفر
+            </h2>
+
+            {userRole === 'seller' && (
+              <form onSubmit={createOffer}>
+                <label
+                  htmlFor="offer-price"
+                  style={{
+                    display: 'block',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    marginBottom: '6px',
+                  }}
+                >
+                  خریدار کو اپنی نئی قیمت پیش کریں (روپے)
+                </label>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: '7px',
+                    alignItems: 'center',
+                  }}
+                >
+                  <input
+                    id="offer-price"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={offerPrice}
+                    onChange={(e) => setOfferPrice(e.target.value)}
+                    placeholder="مثلاً 1250"
+                    required
+                    style={{
+                      ...inputStyle,
+                      flex: 1,
+                      minWidth: 0,
+                    }}
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={offerSending || !offerPrice.trim()}
+                    style={{
+                      border: 0,
+                      borderRadius: '8px',
+                      padding: '11px 13px',
+                      background: '#176b4b',
+                      color: '#fff',
+                      fontFamily: 'inherit',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: offerSending ? 'not-allowed' : 'pointer',
+                      whiteSpace: 'nowrap',
+                      opacity: offerSending ? 0.6 : 1,
+                    }}
+                  >
+                    {offerSending ? 'بھیج رہے ہیں...' : 'قیمت بھیجیں'}
+                  </button>
+                </div>
+
+                <small
+                  style={{
+                    display: 'block',
+                    marginTop: '6px',
+                    color: '#718078',
+                    fontSize: '10px',
+                  }}
+                >
+                  یہ فی یونٹ قیمت ہوگی۔ خریدار اسے قبول یا مسترد کر سکے گا۔
+                </small>
+              </form>
+            )}
+
+            {offersLoading ? (
+              <p style={{ fontSize: '12px', color: '#777' }}>
+                قیمت کی آفرز لوڈ ہو رہی ہیں...
+              </p>
+            ) : offers.length === 0 ? (
+              <div
                 style={{
-                  background: '#edf7f1',
-                  color: '#176b4b',
-                  border: '1px solid #b8d9c6',
+                  padding: '10px',
+                  background: '#f5f8f6',
                   borderRadius: '8px',
-                  padding: '9px 12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  cursor: uploadingImage || sending ? 'not-allowed' : 'pointer',
-                  opacity: uploadingImage || sending ? 0.6 : 1,
-                  fontFamily: 'inherit',
+                  color: '#718078',
                   fontSize: '12px',
-                  fontWeight: 600,
+                  textAlign: 'center',
+                  marginTop: '8px',
                 }}
               >
-                {uploadingImage ? (
-                  <Loader2 size={16} />
-                ) : (
-                  <ImagePlus size={16} />
-                )}
+                ابھی کوئی قیمت کی آفر موجود نہیں۔
+              </div>
+            ) : (
+              <div style={{ marginTop: '12px' }}>
+                {offers.map((offer) => {
+                  const isBuyer = currentUserId === offer.buyer_id;
+                  const canRespond =
+                    isBuyer && offer.status === 'pending';
+                  const canOrder =
+                    isBuyer && offer.status === 'accepted' && !offer.order_id;
 
-                {uploadingImage ? 'تصویر اپ لوڈ ہو رہی ہے...' : 'تصویر منتخب کریں'}
-              </button>
+                  return (
+                    <div
+                      key={offer.id}
+                      style={{
+                        border: '1px solid #e1e9e4',
+                        borderRadius: '10px',
+                        padding: '11px',
+                        marginTop: '9px',
+                        background:
+                          offer.status === 'accepted' ||
+                          offer.status === 'ordered'
+                            ? '#f0faf3'
+                            : '#fff',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '8px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            color: '#66756c',
+                          }}
+                        >
+                          <Tag
+                            size={13}
+                            style={{
+                              verticalAlign: 'middle',
+                              marginLeft: '4px',
+                            }}
+                          />
+                          فی یونٹ قیمت
+                        </span>
 
-              <button
-                type="submit"
-                disabled={sending || uploadingImage || !message.trim()}
-                style={{
-                  background: '#176b4b',
-                  color: '#fff',
-                  border: 0,
-                  borderRadius: '8px',
-                  padding: '9px 13px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  cursor:
-                    sending || uploadingImage || !message.trim()
-                      ? 'not-allowed'
-                      : 'pointer',
-                  opacity:
-                    sending || uploadingImage || !message.trim() ? 0.6 : 1,
-                  fontFamily: 'inherit',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                }}
-              >
-                <Send size={15} />
-                {sending ? 'بھیجا جا رہا ہے...' : 'پیغام بھیجیں'}
-              </button>
-            </div>
-          </div>
+                        <strong
+                          style={{
+                            color: '#145c3a',
+                            fontSize: '17px',
+                          }}
+                        >
+                          {money(Number(offer.offer_price_paisa))}
+                        </strong>
+                      </div>
 
-          <small
-            style={{
-              display: 'block',
-              color: '#999',
-              marginTop: '5px',
-              fontSize: '10px',
-            }}
-          >
-            JPG، PNG اور WebP تصاویر، زیادہ سے زیادہ 5 MB۔
-          </small>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginTop: '8px',
+                          gap: '7px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            color: '#59665e',
+                          }}
+                        >
+                          {isBuyer ? 'سیلر کی آفر' : 'آپ کی بھیجی ہوئی آفر'}
+                        </span>
 
-          {notice && (
-            <div
-              role="status"
-              style={{
-                marginTop: '7px',
-                padding: '8px',
-                borderRadius: '8px',
-                background: '#fff5df',
-                color: '#79520b',
-                fontSize: '11px',
-              }}
-            >
-              {notice}
-            </div>
-          )}
-        </form>
-      </div>
-    </main>
-  );
-}
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            color:
+                              offer.status === 'accepted' ||
+                              offer.status === 'ordered'
+                                ? '#15803d'
+                                : offer.status === 'rejected'
+                                  ? '#b42318'
+                                  : '#946200',
+                          }}
+                        >
+                          {statusLabel[offer.status] || offer.status}
+                        </span>
+                      </div>
+
+                      {canRespond && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: '8px',
+                            marginTop: '11px',
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              respondToOffer(offer.id, 'accept_offer')
+                            }
+                            disabled={!!offerActionId}
+                            style={{
+                              flex: 1,
+                              padding: '10px 7px',
+                              border: 0,
+                              borderRadius: '8px',
+                              background: '#15803d',
+                              color: '#fff',
+                              fontFamily: 'inherit',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              opacity:
+                                offerActionId === offer.id ? 0.6 : 1,
+                            }}
+                          >
+                            <CheckCircle
+                              size={15}
+                              style={{
+                                verticalAlign: 'middle',
+                                marginLeft: '4px',
+                              }}
+                            />
+                            {offerActionId === offer.id
+                              ? 'انتظار کریں...'
+                              : 'قیمت قبول کریں'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              respondToOffer(offer.id, 'reject_offer')
+                            }
+                            disabled={!!offerActionId}
+                            style={{
+                              flex: 1,
+                              padding: '10px 7px',
+                              border: '1px solid #efb7b7',
+                              borderRadius: '8px',
+                              background: '#fff5f5',
+                              color: '#b42318',
+                              fontFamily: 'inherit',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <XCircle
+                              size={15}
+                              style={{
+                                verticalAlign: 'middle',
+                                marginLeft: '4px',
+                              }}
+                            />
+                            مسترد کریں
+                          </button>
+                        </div>
+                      )}
+
+                      {canOrder && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOrderOfferId(
+                              orderOfferId === offer.id ? '' : offer.id
+                            )
+                          }
+                          style={{
+                            width: '100%',
+                            marginTop: '11px',
+                            padding: '11px',
+                            border: 0,
+                            borderRadius: '8px',
+                            background: '#176b4b',
+                            color: '#fff',
+                            fontFamily: 'inherit',
+                            fontWeight: 700,
+                            fontSize: '13px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <ShoppingCart
+                            size={16}
+                            style={{
+                              verticalAlign: 'middle',
+                              marginLeft: '5px',
+                            }}
+                          />
+                          {orderOfferId === offer.id
+                            ? 'آرڈر فارم بند کریں'
+                            : 'قبول شدہ قیمت پر آرڈر بنائیں'}
+                        </button>
+                      )}
+
+                      {offer.status === 'ordered' && offer.order_id && (
+                        <div
+                          style={{
+                            marginTop: '9px',
+                            color: '#15803d',
+                            fontSize: '11px',
+                          }}
+                        >
+                          <CheckCircle
+                            size={14}
+                            style={{
+                              verticalAlign: 'middle',
+                              marginLeft: '4px',
+                            }}
+                          />
+                          اس آفر سے آرڈر بنایا جا چکا ہے۔
+                        </div>
+                      )}
+
+                      {canOrder && orderOfferId === offer.id && (
+                        <form
+                          onSubmit={createOrder}
+                          style={{
+                            marginTop: '12px',
+                            padding: '11px',
+                            borderRadius: '9px',
+                            background: '#f4f8f5',
+                            border: '1px solid #dce8df',
+                          }}
+                        >
+                          <h3
+                            style={{
+                              fontSize: '13px',
+                              margin: '0 0 10px',
+                              color: '#174d36',
+                            }}
+                          >
+                            آرڈر اور ڈیلیوری کی معلومات
+                          </h3>
+
+                          <label
+                            style={{
+                              display: 'block',
+                              fontSize: '11px',
+                              marginBottom: '5px',
+                            }}
+                          >
+                            مقدار
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            required
+                            value={shipping.quantity}
+                            onChange={(e) =>
+                              updateShipping('quantity', e.target.value)
+                            }
+                            style={{
+                              ...inputStyle,
+                              marginBottom: '9px',
+                            }}
+                          />
+
+                          <label
+                            style={{
+                              display: 'block',
+                              fontSize: '11px',
+                              marginBottom: '5px',
+                            }}
+                          >
+                            وصول کنندہ کا نام
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={shipping.shipping_name}
+                            onChange={(e) =>
+                              updateShipping('shipping_name', e.target.value)
+                            }
+                            placeholder="پورا نام"
+                            style={{
+                              ...inputStyle,
+                              marginBottom: '9px',
+                            }}
+                          />
+
+                          <label
+                            style={{
+                              display: 'block',
+                              fontSize: '11px',
+                              marginBottom: '5px',
+                            }}
+                          >
+                            موبائل نمبر
+                          </label>
+                          <input
+                            type="tel"
+                            required
+                            value={shipping.shipping_phone}
+                            onChange={(e) =>
+                              updateShipping('shipping_phone', e.target.value)
+                            }
+                            placeholder="03XXXXXXXXX"
+                            style={{
+                              ...inputStyle,
+                              marginBottom: '9px',
+                            }}
+                          />
+
+                          <label
+                            style={{
+                              display: 'block',
+                              fontSize: '11px',
+                              marginBottom: '5px',
+                            }}
+                          >
+                            شہر
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={shipping.shipping_city}
+                            onChange={(e) =>
+                              updateShipping('shipping_city', e.target.value)
+                            }
+                            placeholder="مثلاً کراچی"
+                            style={{
+                              ...inputStyle,
+                              marginBottom: '9px',
+                            }}
+                          />
+
+                          <label
+                            style={{
+                              display: 'block',
+                              fontSize: '11px',
+                              marginBottom: '5px',
+                            }}
+                          >
+                            مکمل ڈیلیوری پتہ
+                          </label>
+                          <textarea
+                            required
+                            rows={3}
+                            value={shipping.shipping_address}
+                            onChange={(e) =>
+                              updateShipping('shipping_address', e.target.value)
+                            }
+                            placeholder="گھر، دکان یا گودام کا مکمل پتہ"
+                            style={{
+                              ...inputStyle,
+                              resize: 'vertical',
+                              marginBottom: '9px',
+                            }}
+                          />
+
+                          <label
+                            style={{
+                              display: 'block',
+                              fontSize: '11px',
+                              marginBottom: '5px',
+                            }}
+                          >
+                            اضافی ہدایت (اختیاری)
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={shipping.buyer_note}
+                            onChange={(e) =>
+                              updateShipping('buyer_note', e.target.value)
+                            }
+                            placeholder="آرڈر کے متعلق کوئی ضروری ہدایت"
+                            style={{
+                              ...inputStyle,
+                              resize: 'vertical',
+                              marginBottom: '10px',
+                            }}
+                          />
+
+                          <div
+                            style={{
+                              padding: '9px',
+                              background: '#eaf5ed',
+                              color: '#246044',
+                              borderRadius: '8px',
+                              fontSize: '11px',
+                              lineHeight: 1.7,
+                              marginBottom: '10px',
+                            }}
+                          >
+                            قبول شدہ قیمت کو بنیادی قیمت مان کر بازار کا
+                            سروس مارجن سرور پر خودکار حساب کیا جائے گا۔
+                            حتمی آرڈر کی رقم آرڈر میں دکھائی جائے گی۔
+                          </div>
+
+                          <button
+                            type="sub
