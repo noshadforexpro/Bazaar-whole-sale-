@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import ChatNotification from './chat-notification';
 import AdminNotificationBell from './admin-notification-bell';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -681,9 +683,11 @@ export default async function DashboardPage({
             <Link className="primary" href="/orders">
               میرے آرڈرز
             </Link>
+            <ChatNotification />
             <Link className="primary" href="/chat">
   <span>میرا چیٹ اِن باکس</span>
 </Link>
+          <ChatNotification />  
           </div>
         )}
 
