@@ -681,6 +681,9 @@ export default async function DashboardPage({
             <Link className="primary" href="/orders">
               میرے آرڈرز
             </Link>
+            <Link className="primary" href="/chat">
+  <span>میرا چیٹ اِن باکس</span>
+</Link>
           </div>
         )}
 
