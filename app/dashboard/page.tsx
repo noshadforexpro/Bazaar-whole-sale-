@@ -683,10 +683,7 @@ export default async function DashboardPage({
               میرے آرڈرز
             </Link>
             <ChatNotification />
-            <Link className="primary" href="/chat">
-  <span>میرا چیٹ اِن باکس</span>
-</Link>
-          <ChatNotification />  
+           
           </div>
         )}
 
