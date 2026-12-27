@@ -326,11 +326,7 @@ export default function ChatPage() {
   try {
     setUploadingImage(true);
    setNotice('تصویر محفوظ طریقے سے اپ لوڈ ہو رہی ہے...');
-    if (hasPhoneNumber) {
-    
-      return;
-    }
-
+   
      const formData = new FormData();
     formData.append('file', file);
     formData.append('caption', message.trim());
