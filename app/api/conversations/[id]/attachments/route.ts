@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createWorker } from 'tesseract.js';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -80,7 +82,32 @@ async function checkAccess(
   };
 }
 
-// تصویر اپ لوڈ کریں اور منظور شدہ پیغام کے طور پر محفوظ کریں
+// تصویر کے اندر موجود تحریر سے پاکستانی موبائل نمبر تلاش کریں
+async function containsPakistaniPhone(imageBuffer: Buffer) {
+  const worker = await createWorker('eng');
+
+  try {
+    const result = await worker.recognize(imageBuffer);
+    let text = result.data.text || '';
+
+    // اردو اور فارسی ہندسوں کو انگریزی ہندسوں میں تبدیل کریں
+    text = text.replace(/[۰-۹٠-٩]/g, (digit) => {
+      return String(
+        '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10
+      );
+    });
+
+    // فون نمبر کی مختلف عام شکلیں تلاش کریں
+    const phonePattern =
+      /(?:\+?\s*92|0092)\s*[-().]*\s*3(?:[\s().-]*\d){9}|0\s*3(?:[\s().-]*\d){9}/g;
+
+    return phonePattern.test(text);
+  } finally {
+    await worker.terminate();
+  }
+}
+
+// تصویر اپ لوڈ کریں، پہلے OCR سکیورٹی چیک کریں
 export async function POST(
   request: NextRequest,
   context: RouteContext
@@ -148,12 +175,57 @@ export async function POST(
       );
     }
 
+    // کیپشن میں رابطہ نمبر بھی چیک کریں
+    const captionDigits = caption.replace(/[^\d]/g, '');
+
+    if (
+      /(?:03\d{9}|923\d{9}|00923\d{9})/.test(captionDigits)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            'تصویر کے کیپشن میں موبائل نمبر یا بیرونی رابطہ بھیجنے کی اجازت نہیں۔',
+        },
+        { status: 400 }
+      );
+    }
+
+    // تصویر کو اسٹوریج میں بھیجنے سے پہلے OCR چیک
+    const imageBuffer = Buffer.from(await file.arrayBuffer());
+
+    let hasPhoneNumber: boolean;
+
+    try {
+      hasPhoneNumber = await containsPakistaniPhone(imageBuffer);
+    } catch (ocrError) {
+      console.error('Chat image OCR error:', ocrError);
+
+      return NextResponse.json(
+        {
+          error:
+            'تصویر کی سکیورٹی جانچ مکمل نہیں ہو سکی۔ براہ کرم دوبارہ کوشش کریں۔',
+        },
+        { status: 503 }
+      );
+    }
+
+    if (hasPhoneNumber) {
+      return NextResponse.json(
+        {
+          error:
+            'تصویر میں موبائل نمبر یا رابطے کی معلومات موجود ہیں۔ ایسی تصویر بھیجنے کی اجازت نہیں۔',
+        },
+        { status: 400 }
+      );
+    }
+
+    // OCR کامیاب ہونے کے بعد ہی تصویر اپ لوڈ کریں
     const path =
       `${id}/${access.user.id}/${crypto.randomUUID()}.${extension}`;
 
     const { error: uploadError } = await supabase.storage
       .from(BUCKET)
-      .upload(path, file, {
+      .upload(path, imageBuffer, {
         contentType: file.type,
         upsert: false,
       });
@@ -184,11 +256,13 @@ export async function POST(
     if (messageError) {
       console.error('Chat image message error:', messageError);
 
+      // پیغام محفوظ نہ ہو تو اپ لوڈ شدہ تصویر بھی حذف کریں
+      await supabase.storage.from(BUCKET).remove([path]);
+
       return NextResponse.json(
         {
           error:
-            'تصویر اپ لوڈ ہو گئی لیکن پیغام محفوظ نہیں ہوا۔ براہ کرم ایڈمن سے رابطہ کریں۔',
-          uploaded: true,
+            'تصویر اپ لوڈ ہوئی لیکن پیغام محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔',
         },
         { status: 500 }
       );
