@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { recognize } from 'tesseract.js';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -301,69 +302,104 @@ export default function ChatPage() {
     }
   };
 
-  const handleImageChange = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
+ const handleImageChange = async (
+  e: React.ChangeEvent<HTMLInputElement>
+) => {
+  const file = e.target.files?.[0];
 
-    if (!file) return;
+  if (!file) return;
 
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
-    if (!allowedTypes.includes(file.type)) {
-      setNotice('صرف JPG، PNG اور WebP تصاویر کی اجازت ہے۔');
-      e.target.value = '';
-      return;
-    }
+  if (!allowedTypes.includes(file.type)) {
+    setNotice('صرف JPG، PNG اور WebP تصاویر کی اجازت ہے۔');
+    e.target.value = '';
+    return;
+  }
 
-    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
-      setNotice('تصویر خالی ہے یا 5 MB سے بڑی ہے۔');
-      e.target.value = '';
-      return;
-    }
+  if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+    setNotice('تصویر خالی ہے یا 5 MB سے بڑی ہے۔');
+    e.target.value = '';
+    return;
+  }
 
-    try {
-      setUploadingImage(true);
-      setNotice('');
+  try {
+    setUploadingImage(true);
+    setNotice('تصویر میں رابطہ نمبر چیک کیا جا رہا ہے...');
 
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('caption', message.trim());
+    // تصویر سے تحریر پڑھیں
+    const {
+      data: { text },
+    } = await recognize(file, 'eng');
 
-      const response = await fetch(
-        `/api/conversations/${conversationId}/attachments`,
-        {
-          method: 'POST',
-          body: formData,
-        }
+    // انگریزی، اردو اور عربی ہندسوں کو ایک شکل میں تبدیل کریں
+    const normalizedText = text
+      .replace(/[۰-۹]/g, (digit) =>
+        String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+      )
+      .replace(/[٠-٩]/g, (digit) =>
+        String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
       );
 
-      const result = await response.json();
+    // ہر لائن میں ممکنہ فون نمبر تلاش کریں
+    const hasPhoneNumber = normalizedText
+      .split(/\r?\n/)
+      .some((line) => {
+        const digits = line.replace(/\D/g, '');
+        return /\d{10,13}/.test(digits);
+      });
 
-      if (response.status === 401) {
-        router.push('/login');
-        return;
-      }
-
-      if (!response.ok) {
-        setNotice(result.error || 'تصویر اپ لوڈ نہیں ہو سکی۔');
-        return;
-      }
-
-      setMessage('');
-
-      if (textareaRef.current) {
-        textareaRef.current.style.height = '42px';
-      }
-
-      await loadMessages();
-    } catch {
-      setNotice('تصویر اپ لوڈ کرنے میں مسئلہ پیش آیا۔');
-    } finally {
-      setUploadingImage(false);
-      e.target.value = '';
+    if (hasPhoneNumber) {
+      setNotice(
+        'تصویر میں رابطہ نمبر موجود ہے۔ براہِ کرم نمبر ہٹا کر دوبارہ تصویر بھیجیں۔'
+      );
+      return;
     }
-  };
+
+    setNotice('تصویر محفوظ طریقے سے اپ لوڈ ہو رہی ہے...');
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('caption', message.trim());
+
+    const response = await fetch(
+      `/api/conversations/${conversationId}/attachments`,
+      {
+        method: 'POST',
+        body: formData,
+      }
+    );
+
+    const result = await response.json();
+
+    if (response.status === 401) {
+      router.push('/login');
+      return;
+    }
+
+    if (!response.ok) {
+      setNotice(result.error || 'تصویر اپ لوڈ نہیں ہو سکی۔');
+      return;
+    }
+
+    setMessage('');
+
+    if (textareaRef.current) {
+      textareaRef.current.style.height = '42px';
+    }
+
+    await loadMessages();
+    setNotice('تصویر کامیابی سے بھیج دی گئی ہے۔');
+  } catch (error) {
+    console.error('Image OCR/upload error:', error);
+    setNotice(
+      'تصویر چیک یا اپ لوڈ نہیں ہو سکی۔ براہِ کرم دوبارہ کوشش کریں۔'
+    );
+  } finally {
+    setUploadingImage(false);
+    e.target.value = '';
+  }
+};
 
   const requestSupport = async () => {
     if (supportLoading) return;
