@@ -607,24 +607,27 @@ export default async function DashboardPage({
               </Link>
             </p>
 
-            {isVerified && (
-              <div
-                style={{
-                  display: 'flex',
-                  gap: 12,
-                  flexWrap: 'wrap',
-                  marginTop: 16,
-                }}
-              >
-                <Link className="primary" href="/seller/products">
-                  میری مصنوعات
-                </Link>
+           {isVerified && (
+  <div
+    style={{
+      display: 'flex',
+      gap: 12,
+      flexWrap: 'wrap',
+      marginTop: 16,
+      alignItems: 'center',
+    }}
+  >
+    <Link className="primary" href="/seller/products">
+      میری مصنوعات
+    </Link>
 
-                <Link className="primary" href="/seller/orders">
-                  میرے آرڈرز
-                </Link>
-              </div>
-            )}
+    <Link className="primary" href="/seller/orders">
+      میرے آرڈرز
+    </Link>
+
+    <ChatNotification />
+  </div>
+)}
           </div>
         )}
 
