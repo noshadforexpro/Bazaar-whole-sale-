@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { containsPakistaniPhone } from '@/lib/ocr/chat-image-ocr';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -167,7 +168,32 @@ export async function POST(
     }
 
     const imageBuffer = Buffer.from(await file.arrayBuffer());
+// تصویر کی سکیورٹی جانچ
+let hasPhoneNumber: boolean;
 
+try {
+  hasPhoneNumber = await containsPakistaniPhone(imageBuffer);
+} catch (ocrError) {
+  console.error('Chat image OCR error:', ocrError);
+
+  return NextResponse.json(
+    {
+      error:
+        'تصویر کی سکیورٹی جانچ مکمل نہیں ہو سکی۔ براہ کرم دوبارہ کوشش کریں۔',
+    },
+    { status: 503 }
+  );
+}
+
+if (hasPhoneNumber) {
+  return NextResponse.json(
+    {
+      error:
+        'تصویر میں موبائل نمبر یا رابطے کی معلومات موجود ہیں۔ ایسی تصویر بھیجنے کی اجازت نہیں۔',
+    },
+    { status: 400 }
+  );
+}
     const path =
       `${id}/${access.user.id}/${crypto.randomUUID()}.${extension}`;
 
