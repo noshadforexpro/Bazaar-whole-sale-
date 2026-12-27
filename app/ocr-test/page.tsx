@@ -25,7 +25,21 @@ export default function OCRTestPage() {
         body: formData,
       });
 
-      const data = await response.json();
+     const responseText = await response.text();
+
+let data: any;
+
+try {
+  data = JSON.parse(responseText);
+} catch {
+  setResult(
+    'سرور کا جواب JSON نہیں ہے۔ HTTP Status: ' +
+      response.status +
+      '\n' +
+      responseText.slice(0, 500)
+  );
+  return;
+}
 
       if (!response.ok) {
         setResult(data.error || 'ٹیسٹ ناکام ہو گیا۔');
