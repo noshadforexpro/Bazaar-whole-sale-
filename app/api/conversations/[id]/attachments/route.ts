@@ -105,8 +105,8 @@ async function containsPakistaniPhone(imageBuffer: Buffer) {
     await worker.terminate();
   }
 }
-
-// تصویر اپ لوڈ کریں، پہلے OCR سکیورٹی چیک کریں
+Writing
+// تصویر اپ لوڈ کریں
 export async function POST(
   request: NextRequest,
   context: RouteContext
@@ -174,7 +174,7 @@ export async function POST(
       );
     }
 
-    // کیپشن میں رابطہ نمبر بھی چیک کریں
+    // کیپشن میں رابطہ نمبر چیک کریں
     const captionDigits = caption.replace(/[^\d]/g, '');
 
     if (
@@ -189,14 +189,8 @@ export async function POST(
       );
     }
 
-    // تصویر کو اسٹوریج میں بھیجنے سے پہلے OCR چیک
     const imageBuffer = Buffer.from(await file.arrayBuffer());
 
-    let hasPhoneNumber: boolean;
-
-    try {
-      
-    // OCR کامیاب ہونے کے بعد ہی تصویر اپ لوڈ کریں
     const path =
       `${id}/${access.user.id}/${crypto.randomUUID()}.${extension}`;
 
@@ -233,7 +227,6 @@ export async function POST(
     if (messageError) {
       console.error('Chat image message error:', messageError);
 
-      // پیغام محفوظ نہ ہو تو اپ لوڈ شدہ تصویر بھی حذف کریں
       await supabase.storage.from(BUCKET).remove([path]);
 
       return NextResponse.json(
@@ -261,8 +254,6 @@ export async function POST(
     );
   }
 }
-
-// محفوظ تصویر دیکھنے کے لیے عارضی لنک بنائیں
 export async function GET(
   request: NextRequest,
   context: RouteContext
