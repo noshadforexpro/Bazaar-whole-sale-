@@ -325,45 +325,7 @@ export default function ChatPage() {
 
   try {
     setUploadingImage(true);
-    setNotice('تصویر میں رابطہ نمبر چیک کیا جا رہا ہے...');
-
-    // تصویر سے تحریر پڑھیں
-   const worker = await createWorker('eng', 1, {
-  logger: (progress) => {
-    if (progress.status === 'recognizing text') {
-      setNotice(
-        `تصویر چیک ہو رہی ہے: ${Math.round(progress.progress * 100)}%`
-      );
-    }
-  },
-});
-
-let text = '';
-
-try {
-  const result = await worker.recognize(file);
-  text = result.data.text;
-} finally {
-  await worker.terminate();
-}
-
-    // انگریزی، اردو اور عربی ہندسوں کو ایک شکل میں تبدیل کریں
-    const normalizedText = text
-      .replace(/[۰-۹]/g, (digit) =>
-        String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
-      )
-      .replace(/[٠-٩]/g, (digit) =>
-        String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
-      );
-
-    // ہر لائن میں ممکنہ فون نمبر تلاش کریں
-    const hasPhoneNumber = normalizedText
-      .split(/\r?\n/)
-      .some((line) => {
-        const digits = line.replace(/\D/g, '');
-        return /\d{10,13}/.test(digits);
-      });
-
+   setNotice('تصویر محفوظ طریقے سے اپ لوڈ ہو رہی ہے...');
     if (hasPhoneNumber) {
       setNotice(
         'تصویر میں رابطہ نمبر موجود ہے۔ براہِ کرم نمبر ہٹا کر دوبارہ تصویر بھیجیں۔'
