@@ -327,15 +327,11 @@ export default function ChatPage() {
     setUploadingImage(true);
    setNotice('تصویر محفوظ طریقے سے اپ لوڈ ہو رہی ہے...');
     if (hasPhoneNumber) {
-      setNotice(
-        'تصویر میں رابطہ نمبر موجود ہے۔ براہِ کرم نمبر ہٹا کر دوبارہ تصویر بھیجیں۔'
-      );
+    
       return;
     }
 
-    setNotice('تصویر محفوظ طریقے سے اپ لوڈ ہو رہی ہے...');
-
-    const formData = new FormData();
+     const formData = new FormData();
     formData.append('file', file);
     formData.append('caption', message.trim());
 
