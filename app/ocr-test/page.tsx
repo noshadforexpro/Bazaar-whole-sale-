@@ -32,12 +32,14 @@ export default function OCRTestPage() {
       } else {
         setResult(data.message);
       }
-    } catch {
-      setResult('سرور سے رابطہ نہیں ہو سکا۔');
-    } finally {
-      setLoading(false);
-    }
-  }
+    } catch (error) {
+  console.error('OCR test request failed:', error);
+
+  setResult(
+    'اصل خرابی: ' +
+    (error instanceof Error ? error.message : String(error))
+  );
+}
 
   return (
     <main
