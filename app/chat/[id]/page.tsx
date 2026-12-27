@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { recognize } from 'tesseract.js';
+import { createWorker } from 'tesseract.js';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -328,9 +328,24 @@ export default function ChatPage() {
     setNotice('تصویر میں رابطہ نمبر چیک کیا جا رہا ہے...');
 
     // تصویر سے تحریر پڑھیں
-    const {
-      data: { text },
-    } = await recognize(file, 'eng');
+   const worker = await createWorker('eng', 1, {
+  logger: (progress) => {
+    if (progress.status === 'recognizing text') {
+      setNotice(
+        `تصویر چیک ہو رہی ہے: ${Math.round(progress.progress * 100)}%`
+      );
+    }
+  },
+});
+
+let text = '';
+
+try {
+  const result = await worker.recognize(file);
+  text = result.data.text;
+} finally {
+  await worker.terminate();
+}
 
     // انگریزی، اردو اور عربی ہندسوں کو ایک شکل میں تبدیل کریں
     const normalizedText = text
