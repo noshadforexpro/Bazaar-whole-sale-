@@ -81,31 +81,8 @@ async function checkAccess(
   };
 }
 
-// تصویر کے اندر موجود تحریر سے پاکستانی موبائل نمبر تلاش کریں
-async function containsPakistaniPhone(imageBuffer: Buffer) {
-  const worker = await createWorker('eng');
 
-  try {
-    const result = await worker.recognize(imageBuffer);
-    let text = result.data.text || '';
-
-    // اردو اور فارسی ہندسوں کو انگریزی ہندسوں میں تبدیل کریں
-    text = text.replace(/[۰-۹٠-٩]/g, (digit) => {
-      return String(
-        '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10
-      );
-    });
-
-    // فون نمبر کی مختلف عام شکلیں تلاش کریں
-    const phonePattern =
-      /(?:\+?\s*92|0092)\s*[-().]*\s*3(?:[\s().-]*\d){9}|0\s*3(?:[\s().-]*\d){9}/g;
-
-    return phonePattern.test(text);
-  } finally {
-    await worker.terminate();
-  }
-}
-Writing
+   
 // تصویر اپ لوڈ کریں
 export async function POST(
   request: NextRequest,
