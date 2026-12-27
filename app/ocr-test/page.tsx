@@ -33,13 +33,16 @@ export default function OCRTestPage() {
         setResult(data.message);
       }
     } catch (error) {
-  console.error('OCR test request failed:', error);
+      console.error('OCR test request failed:', error);
 
-  setResult(
-    'اصل خرابی: ' +
-    (error instanceof Error ? error.message : String(error))
-  );
-}
+      setResult(
+        'اصل خرابی: ' +
+          (error instanceof Error ? error.message : String(error))
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <main
