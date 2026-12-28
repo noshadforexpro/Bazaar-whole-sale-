@@ -6,6 +6,7 @@ export default function OCRTestPage() {
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState('');
+  const [progress, setProgress] = useState('');
 
   async function runTest() {
     if (!file) {
@@ -14,45 +15,79 @@ export default function OCRTestPage() {
     }
 
     setLoading(true);
-    setResult('OCR تصویر پڑھ رہا ہے، براہ کرم انتظار کریں...');
+    setResult('');
+    setProgress('OCR سسٹم لوڈ ہو رہا ہے...');
 
     try {
-      const formData = new FormData();
-      formData.append('image', file);
+      // Tesseract کو صرف براؤزر میں لوڈ کریں
+      const { createWorker } = await import('tesseract.js');
 
-      const response = await fetch('/api/ocr-test', {
-        method: 'POST',
-        body: formData,
+      const worker = await createWorker('eng', 1, {
+        workerPath:
+          'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js',
+
+        corePath:
+          'https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0',
+
+        langPath:
+          'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
+
+        logger: (message) => {
+          setProgress(
+            message.status +
+              ' — ' +
+              Math.round((message.progress || 0) * 100) +
+              '%'
+          );
+        },
       });
 
-     const responseText = await response.text();
+      try {
+        setProgress('تصویر پڑھی جا رہی ہے...');
 
-let data: any;
+        const response = await worker.recognize(file);
 
-try {
-  data = JSON.parse(responseText);
-} catch {
-  setResult(
-    'سرور کا جواب JSON نہیں ہے۔ HTTP Status: ' +
-      response.status +
-      '\n' +
-      responseText.slice(0, 500)
-  );
-  return;
-}
+        let text = response.data.text || '';
 
-      if (!response.ok) {
-        setResult(data.error || 'ٹیسٹ ناکام ہو گیا۔');
-      } else {
-        setResult(data.message);
+        // اردو اور عربی ہندسوں کو انگریزی میں تبدیل کریں
+        text = text.replace(/[۰-۹٠-٩]/g, (digit) => {
+          return String(
+            '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10
+          );
+        });
+
+        // پاکستانی موبائل نمبر تلاش کریں
+        const hasPhoneNumber = text
+          .split(/\r?\n/)
+          .some((line) => {
+            const digits = line.replace(/\D/g, '');
+
+            return /(?:03\d{9}|923\d{9}|00923\d{9})/.test(
+              digits
+            );
+          });
+
+        setResult(
+          hasPhoneNumber
+            ? 'تصویر میں ممکنہ پاکستانی موبائل نمبر ملا ہے۔'
+            : 'تصویر میں پاکستانی موبائل نمبر نہیں ملا۔'
+        );
+
+        setProgress('ٹیسٹ مکمل ہو گیا۔');
+      } finally {
+        await worker.terminate();
       }
     } catch (error) {
-      console.error('OCR test request failed:', error);
+      console.error('Browser OCR error:', error);
 
       setResult(
-        'اصل خرابی: ' +
-          (error instanceof Error ? error.message : String(error))
+        'OCR میں خرابی: ' +
+          (error instanceof Error
+            ? error.message
+            : String(error))
       );
+
+      setProgress('ٹیسٹ مکمل نہیں ہو سکا۔');
     } finally {
       setLoading(false);
     }
@@ -68,9 +103,12 @@ try {
         fontFamily: 'sans-serif',
       }}
     >
-      <h1>بازار OCR ٹیسٹ</h1>
+      <h1>بازار OCR براؤزر ٹیسٹ</h1>
 
-      <p>صرف ٹیسٹ کے لیے تصویر منتخب کریں۔</p>
+      <p>
+        تصویر آپ کے براؤزر میں پڑھی جائے گی۔
+        یہ ٹیسٹ تصویر کو OCR کے لیے Vercel سرور پر نہیں بھیجتا۔
+      </p>
 
       <input
         type="file"
@@ -78,6 +116,7 @@ try {
         onChange={(e) => {
           setFile(e.target.files?.[0] || null);
           setResult('');
+          setProgress('');
         }}
       />
 
@@ -95,13 +134,24 @@ try {
           cursor: 'pointer',
         }}
       >
-        {loading ? 'ٹیسٹ جاری ہے...' : 'OCR ٹیسٹ کریں'}
+        {loading ? 'OCR ٹیسٹ جاری ہے...' : 'OCR ٹیسٹ کریں'}
       </button>
+
+      {progress && (
+        <p
+          style={{
+            marginTop: 20,
+            lineHeight: 2,
+          }}
+        >
+          **پیش رفت:** {progress}
+        </p>
+      )}
 
       {result && (
         <p
           style={{
-            marginTop: 25,
+            marginTop: 20,
             padding: 15,
             background: '#f1f5f9',
             borderRadius: 8,
