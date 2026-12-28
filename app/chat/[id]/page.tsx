@@ -594,7 +594,26 @@ const handleImageChange = async (
         `/api/conversations/${conversationId}/support`,
         { method: 'POST' }
       );
+const result = await response.json();
 
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        setNotice(result.error || 'ایڈمن سے مدد کی درخواست نہیں بھیجی جا سکی۔');
+        return;
+      }
+
+      setNotice('بازار ایڈمن کو مدد کی درخواست بھیج دی گئی ہے۔');
+    } catch (error) {
+      console.error('Support request error:', error);
+      setNotice('مدد کی درخواست بھیجنے میں مسئلہ پیش آیا۔');
+    } finally {
+      setSupportLoading(false);
+    }
+  };
      
   const createOffer = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
