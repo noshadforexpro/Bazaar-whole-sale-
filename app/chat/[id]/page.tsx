@@ -626,33 +626,7 @@ const handleImageChange = async (
         { method: 'POST' }
       );
 
-      const result = await response.json();
-
-      if (response.status === 401) {
-        router.push('/login');
-        return;
-      }
-
-      if (!response.ok) {
-        setNotice(
-          result.error || 'ایڈمن سے رابطے کی درخواست نہیں بھیجی جا سکی۔'
-        );
-        return;
-      }
-
-      if (!result.supportConversationId) {
-        setNotice('سپورٹ گفتگو کی شناخت موصول نہیں ہوئی۔');
-        return;
-      }
-
-      router.push(`/support-chat/${result.supportConversationId}`);
-    } catch {
-      setNotice('درخواست بھیجنے میں مسئلہ پیش آیا۔');
-    } finally {
-      setSupportLoading(false);
-    }
-  };
-
+     
   const createOffer = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
