@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createWorker } from 'tesseract.js';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -68,7 +67,97 @@ const statusLabel: Record<string, string> = {
   superseded: 'نئی آفر کی وجہ سے ختم',
   ordered: 'آرڈر بن چکا ہے',
 };
+function normalizeOcrDigits(value: string): string {
+  const digits = '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩';
 
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => {
+    const index = digits.indexOf(digit);
+    return String(index % 10);
+  });
+}
+
+function findPakistaniNumbers(text: string): string[] {
+  const normalized = normalizeOcrDigits(text);
+  const found = new Set<string>();
+
+  for (const line of normalized.split(/\r?\n/)) {
+    const candidates =
+      line.match(/[0-9][0-9\s().+-]{8,25}[0-9]/g) ?? [];
+
+    for (const candidate of candidates) {
+      const digits = candidate.replace(/\D/g, '');
+
+      if (/^03\d{9}$/.test(digits)) {
+        found.add(digits);
+      } else if (/^00923\d{9}$/.test(digits)) {
+        found.add('0' + digits.slice(4));
+      } else if (/^923\d{9}$/.test(digits)) {
+        found.add('0' + digits.slice(2));
+      }
+    }
+  }
+
+  return Array.from(found);
+}
+
+function prepareOcrCanvas(
+  image: ImageBitmap,
+  startY: number,
+  cropHeight: number
+): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  const scale = 2;
+
+  canvas.width = image.width * scale;
+  canvas.height = cropHeight * scale;
+
+  const context = canvas.getContext('2d');
+
+  if (!context) {
+    throw new Error('تصویر کی جانچ کے لیے Canvas تیار نہیں ہو سکا۔');
+  }
+
+  context.drawImage(
+    image,
+    0,
+    startY,
+    image.width,
+    cropHeight,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  const imageData = context.getImageData(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  const pixels = imageData.data;
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    const gray =
+      pixels[i] * 0.299 +
+      pixels[i + 1] * 0.587 +
+      pixels[i + 2] * 0.114;
+
+    const contrast = Math.max(
+      0,
+      Math.min(255, (gray - 128) * 1.5 + 128)
+    );
+
+    pixels[i] = contrast;
+    pixels[i + 1] = contrast;
+    pixels[i + 2] = contrast;
+  }
+
+  context.putImageData(imageData, 0, 0);
+
+  return canvas;
+}
 export default function ChatPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -302,42 +391,191 @@ export default function ChatPage() {
     }
   };
 
- const handleImageChange = async (
-  e: React.ChangeEvent<HTMLInputElement>
-) => {
-  const file = e.target.files?.[0];
+const handleImageChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
 
-  if (!file) return;
+    if (!file) return;
 
-  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ];
 
-  if (!allowedTypes.includes(file.type)) {
-    setNotice('صرف JPG، PNG اور WebP تصاویر کی اجازت ہے۔');
-    e.target.value = '';
-    return;
-  }
+    if (!allowedTypes.includes(file.type)) {
+      setNotice('صرف JPG، PNG اور WebP تصاویر کی اجازت ہے۔');
+      e.target.value = '';
+      return;
+    }
 
-  if (file.size === 0 || file.size > 5 * 1024 * 1024) {
-    setNotice('تصویر خالی ہے یا 5 MB سے بڑی ہے۔');
-    e.target.value = '';
-    return;
-  }
+    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+      setNotice('تصویر خالی ہے یا 5 MB سے بڑی ہے۔');
+      e.target.value = '';
+      return;
+    }
 
-  try {
-    setUploadingImage(true);
-   setNotice('تصویر محفوظ طریقے سے اپ لوڈ ہو رہی ہے...');
-   
-     const formData = new FormData();
-    formData.append('file', file);
-    formData.append('caption', message.trim());
+    let worker: any = null;
+    let bitmap: ImageBitmap | null = null;
 
-    const response = await fetch(
-      `/api/conversations/${conversationId}/attachments`,
-      {
-        method: 'POST',
-        body: formData,
+    try {
+      setUploadingImage(true);
+      setNotice('تصویر کا متن چیک کیا جا رہا ہے...');
+
+      // Tesseract کو براؤزر میں ہی لوڈ کریں
+      const { createWorker } = await import('tesseract.js');
+
+      worker = await createWorker('eng', 1, {
+        workerPath:
+          'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js',
+        corePath:
+          'https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0',
+        langPath:
+          'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
+        logger: (info: any) => {
+          if (info.status) {
+            const percent = Math.round(
+              (info.progress || 0) * 100
+            );
+
+            setNotice(
+              `تصویر کی جانچ جاری ہے: ${info.status} ${percent}%`
+            );
+          }
+        },
+      });
+
+      // تصویر کو براؤزر میں کھولیں
+      bitmap = await createImageBitmap(file);
+
+      const width = bitmap.width;
+      const height = bitmap.height;
+
+      if (!width || !height) {
+        throw new Error('تصویر پڑھی نہیں جا سکی۔');
       }
-    );
+
+      const cropHeight = Math.ceil(height * 0.4);
+
+      const cropStarts = [
+        0,
+        Math.floor(height * 0.2),
+        Math.floor(height * 0.4),
+        height - cropHeight,
+      ];
+
+      const recognizedTexts: string[] = [];
+
+      // پہلے پوری اصل تصویر چیک کریں
+      setNotice('پوری تصویر میں نمبر تلاش کیے جا رہے ہیں...');
+
+      const fullResult = await worker.recognize(file, {
+        tessedit_pageseg_mode: '11',
+      });
+
+      recognizedTexts.push(fullResult.data.text || '');
+
+      // پھر تصویر کے چار بڑے حصے چیک کریں
+      for (let i = 0; i < cropStarts.length; i++) {
+        setNotice(
+          `تصویر کے حصے ${i + 1}/4 کی جانچ جاری ہے...`
+        );
+
+        const canvas = prepareOcrCanvas(
+          bitmap,
+          cropStarts[i],
+          cropHeight
+        );
+
+        const result = await worker.recognize(canvas, {
+          tessedit_pageseg_mode: '11',
+        });
+
+        recognizedTexts.push(result.data.text || '');
+      }
+
+      // تمام نتائج میں پاکستانی موبائل نمبر تلاش کریں
+      const allText = recognizedTexts.join('\n');
+      const detectedNumbers = findPakistaniNumbers(allText);
+
+      if (detectedNumbers.length > 0) {
+        setNotice(
+          `تصویر میں پاکستانی موبائل نمبر ملا ہے: ${detectedNumbers.join(
+            '، '
+          )}۔ براہِ کرم نمبر والی تصویر کے بجائے دوسری تصویر بھیجیں۔`
+        );
+        return;
+      }
+
+      // OCR مکمل ہونے پر Worker اور تصویر بند کریں
+      await worker.terminate();
+      worker = null;
+
+      bitmap.close();
+      bitmap = null;
+
+      // نمبر نہ ملنے پر موجودہ اپ لوڈ API استعمال کریں
+      setNotice('نمبر نہیں ملا۔ تصویر اپ لوڈ ہو رہی ہے...');
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('caption', message.trim());
+
+      const response = await fetch(
+        `/api/conversations/${conversationId}/attachments`,
+        {
+          method: 'POST',
+          body: formData,
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        setNotice(
+          result.error || 'تصویر اپ لوڈ نہیں ہو سکی۔'
+        );
+        return;
+      }
+
+      setMessage('');
+
+      if (textareaRef.current) {
+        textareaRef.current.style.height = '42px';
+      }
+
+      await loadMessages();
+
+      setNotice('تصویر کامیابی سے بھیج دی گئی ہے۔');
+    } catch (error) {
+      console.error('Image OCR/upload error:', error);
+
+      setNotice(
+        'تصویر کی سکیورٹی جانچ مکمل نہیں ہو سکی۔ تصویر اپ لوڈ نہیں کی گئی، براہِ کرم دوبارہ کوشش کریں۔'
+      );
+    } finally {
+      if (worker) {
+        try {
+          await worker.terminate();
+        } catch (error) {
+          console.error('OCR worker cleanup error:', error);
+        }
+      }
+
+      if (bitmap) {
+        bitmap.close();
+      }
+
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
 
     const result = await response.json();
 
