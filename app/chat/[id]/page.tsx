@@ -577,38 +577,7 @@ const handleImageChange = async (
     }
   };
 
-    const result = await response.json();
-
-    if (response.status === 401) {
-      router.push('/login');
-      return;
-    }
-
-    if (!response.ok) {
-      setNotice(result.error || 'تصویر اپ لوڈ نہیں ہو سکی۔');
-      return;
-    }
-
-    setMessage('');
-
-    if (textareaRef.current) {
-      textareaRef.current.style.height = '42px';
-    }
-
-    await loadMessages();
-    setNotice('تصویر کامیابی سے بھیج دی گئی ہے۔');
-  } catch (error) {
-    console.error('Image OCR/upload error:', error);
-    setNotice(
-      'تصویر چیک یا اپ لوڈ نہیں ہو سکی۔ براہِ کرم دوبارہ کوشش کریں۔'
-    );
-  } finally {
-    setUploadingImage(false);
-    e.target.value = '';
-  }
-};
-
-  const requestSupport = async () => {
+     const requestSupport = async () => {
     if (supportLoading) return;
 
     const confirmed = window.confirm(
