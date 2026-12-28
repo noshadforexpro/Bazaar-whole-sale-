@@ -9,14 +9,14 @@ async function getOCRWorker(): Promise<OCRWorker> {
   if (!workerPromise) {
     workerPromise = createWorker('eng', 1, {
       cachePath: '/tmp/tesseract-cache',
-      logger: (progress) => {
-        if (progress.status === 'recognizing text') {
-          console.log(
-            'Chat OCR progress:',
-            Math.round(progress.progress * 100) + '%'
-          );
-        }
-      },
+     logger: (progress) => {
+  console.log(
+    'OCR STATUS:',
+    progress.status,
+    'PROGRESS:',
+    Math.round(progress.progress * 100) + '%'
+  );
+},
     }).catch((error) => {
       workerPromise = null;
       throw error;
