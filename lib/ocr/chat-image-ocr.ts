@@ -8,7 +8,7 @@ let recognitionQueue: Promise<void> = Promise.resolve();
 async function getOCRWorker(): Promise<OCRWorker> {
   if (!workerPromise) {
     workerPromise = createWorker('eng', 1, {
-  workerPath: './node_modules/tesseract.js/src/worker-script/node/index.js',
+ workerPath: './node_modules/tesseract.js/src/worker/node/index.js',
   cachePath: '/tmp/tesseract-cache',
      logger: (progress) => {
   console.log(
