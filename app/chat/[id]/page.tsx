@@ -825,7 +825,7 @@ const result = await response.json();
         boxSizing: 'border-box',
         overflow: 'hidden',
         background: '#f3f6f8',
-        padding: '5px',
+        padding: 0,
       }}
     >
       <div
@@ -837,7 +837,7 @@ const result = await response.json();
           boxSizing: 'border-box',
           margin: '0 auto',
           background: '#fff',
-          borderRadius: '12px',
+          borderRadius: 0,
           overflow: 'hidden',
           boxShadow: '0 3px 14px rgba(0,0,0,0.06)',
           display: 'flex',
@@ -847,7 +847,7 @@ const result = await response.json();
         <header
           style={{
             flexShrink: 0,
-            padding: '8px 13px',
+            padding: '5px 10px',
             background: '#123d32',
             color: '#fff',
             display: 'flex',
@@ -857,14 +857,14 @@ const result = await response.json();
           }}
         >
           <div>
-            <h1 style={{ margin: 0, fontSize: '17px' }}>
+            <h1 style={{ margin: 0, fontSize: '15px' }}>
               <MessageCircle
                 size={17}
                 style={{ verticalAlign: 'middle', marginLeft: '6px' }}
               />
               بازار چیٹ
             </h1>
-            <small style={{ opacity: 0.85, fontSize: '10px' }}>
+            <small style={{ opacity: 0.85, fontSize: '9px' }}>
               خریدار اور سیلر کی محفوظ گفتگو
             </small>
           </div>
@@ -877,7 +877,7 @@ const result = await response.json();
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              fontSize: '12px',
+              fontSize: '11px',
             }}
           >
             <ArrowRight size={15} />
@@ -888,7 +888,7 @@ const result = await response.json();
         <div
           style={{
             flexShrink: 0,
-            padding: '5px 8px',
+            padding: '3px 6px',
             background: '#ecfdf3',
             borderBottom: '1px solid #d1fae5',
           }}
@@ -899,7 +899,7 @@ const result = await response.json();
             disabled={supportLoading}
             style={{
               width: '100%',
-              padding: '8px 11px',
+              padding: '5px 8px',
               border: '1px solid #86c9a3',
               background: 'linear-gradient(135deg, #15803d, #166534)',
               color: '#fff',
@@ -921,14 +921,14 @@ const result = await response.json();
                 gap: '8px',
               }}
             >
-              <Headset size={20} />
+              <Headset size={17} />
               <span>
-                <strong style={{ display: 'block', fontSize: '13px' }}>
+                <strong style={{ display: 'block', fontSize: '11px' }}>
                   {supportLoading
                     ? 'درخواست بھیجی جا رہی ہے...'
                     : 'بازار ایڈمن سے مدد حاصل کریں'}
                 </strong>
-                <small style={{ fontSize: '10px', opacity: 0.9 }}>
+                <small style={{ fontSize: '9px', opacity: 0.9 }}>
                   مسئلہ یا شکایت ہو تو رابطہ کریں۔
                 </small>
               </span>
@@ -941,30 +941,30 @@ const result = await response.json();
         <div
           style={{
             flexShrink: 0,
-            padding: '6px 10px',
+            padding: '3px 8px',
             background: '#edf7f1',
             color: '#246044',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            fontSize: '10px',
+            fontSize: '9px',
           }}
         >
-          <ShieldCheck size={15} />
+          <ShieldCheck size={13} />
           گفتگو محفوظ ہے۔ رابطہ معلومات اور آف پلیٹ فارم رابطے کے فلٹر لاگو ہیں۔
         </div>
 
         <div
           style={{
             flexShrink: 0,
-            padding: '7px 12px',
+            padding: '4px 10px',
             borderBottom: '1px solid #eee',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
           }}
         >
-          <b style={{ fontSize: '13px' }}>مکمل گفتگو</b>
+          <b style={{ fontSize: '12px' }}>مکمل گفتگو</b>
 
           <button
             type="button"
@@ -998,7 +998,7 @@ const result = await response.json();
             overflowY: 'auto',
             overscrollBehavior: 'contain',
             WebkitOverflowScrolling: 'touch',
-            padding: '12px',
+            padding: '7px',
             background: '#efeae2',
           }}
         >
@@ -1688,8 +1688,8 @@ const result = await response.json();
           onSubmit={sendMessage}
           style={{
             flexShrink: 0,
-            padding: '8px 10px',
-            paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+            padding: '5px 8px',
+            paddingBottom: 'max(5px, env(safe-area-inset-bottom))',
             borderTop: '1px solid #eee',
             background: '#fff',
           }}
@@ -1698,9 +1698,9 @@ const result = await response.json();
             htmlFor="chat-message"
             style={{
               display: 'block',
-              marginBottom: '5px',
+              marginBottom: '3px',
               fontWeight: 600,
-              fontSize: '12px',
+              fontSize: '10px',
             }}
           >
             اپنا پیغام لکھیں
@@ -1717,17 +1717,17 @@ const result = await response.json();
             style={{
               display: 'block',
               width: '100%',
-              minHeight: '42px',
-              maxHeight: '100px',
+              minHeight: '38px',
+              maxHeight: '76px',
               boxSizing: 'border-box',
-              padding: '10px',
+              padding: '7px 9px',
               border: '1px solid #dce3df',
               borderRadius: '9px',
               resize: 'none',
               overflowY: 'auto',
               fontFamily: 'inherit',
               fontSize: '13px',
-              lineHeight: 1.6,
+              lineHeight: 1.4,
             }}
           />
 
@@ -1746,7 +1746,7 @@ const result = await response.json();
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: '7px',
-              marginTop: '7px',
+              marginTop: '5px',
             }}
           >
             <small style={{ color: '#888', fontSize: '10px' }}>
@@ -1769,7 +1769,7 @@ const result = await response.json();
                   color: '#176b4b',
                   border: '1px solid #b8d9c6',
                   borderRadius: '8px',
-                  padding: '9px 12px',
+                  padding: '7px 9px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -1799,7 +1799,7 @@ const result = await response.json();
                   color: '#fff',
                   border: 0,
                   borderRadius: '8px',
-                  padding: '9px 13px',
+                  padding: '7px 10px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -1824,8 +1824,8 @@ const result = await response.json();
             style={{
               display: 'block',
               color: '#999',
-              marginTop: '5px',
-              fontSize: '10px',
+              marginTop: '3px',
+              fontSize: '9px',
             }}
           >
             JPG، PNG اور WebP تصاویر، زیادہ سے زیادہ 5 MB۔
