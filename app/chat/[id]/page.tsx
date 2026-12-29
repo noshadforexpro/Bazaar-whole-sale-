@@ -999,7 +999,7 @@ const result = await response.json();
             overscrollBehavior: 'contain',
             WebkitOverflowScrolling: 'touch',
             padding: '12px',
-            background: '#f8faf9',
+            background: '#efeae2',
           }}
         >
           {/* قیمت کی آفر کا نظام */}
@@ -1561,103 +1561,126 @@ const result = await response.json();
               <small>اپنا پہلا پیغام بھیج کر گفتگو شروع کریں۔</small>
             </div>
           ) : (
-            messages.map((item) => (
-              <article
-                key={item.id}
-                style={{
-                  background: '#fff',
-                  border: '1px solid #e7ece9',
-                  borderRadius: '11px',
-                  padding: '10px',
-                  marginBottom: '10px',
-                }}
-              >
+            messages.map((item) => {
+              const isMine = item.sender_id === currentUserId;
+
+              return (
                 <div
+                  key={item.id}
                   style={{
-                    fontSize: '10px',
-                    color: '#718078',
-                    marginBottom: '6px',
-                    wordBreak: 'break-all',
+                    display: 'flex',
+                    width: '100%',
+                    justifyContent: isMine ? 'flex-start' : 'flex-end',
+                    marginBottom: '8px',
                   }}
                 >
-                  بھیجنے والے کی شناخت: {item.sender_id}
-                </div>
-
-                {item.content && (
-                  <p
+                  <article
                     style={{
-                      margin: '0 0 8px',
-                      lineHeight: 1.7,
-                      whiteSpace: 'pre-wrap',
-                      color: '#24342c',
-                      fontSize: '13px',
+                      width: 'fit-content',
+                      maxWidth: 'min(82%, 520px)',
+                      minWidth: item.attachments?.length ? '180px' : '70px',
+                      boxSizing: 'border-box',
+                      background: isMine ? '#d9fdd3' : '#fff',
+                      border: '1px solid rgba(0,0,0,0.04)',
+                      borderRadius: isMine
+                        ? '12px 3px 12px 12px'
+                        : '3px 12px 12px 12px',
+                      padding: '8px 10px 6px',
+                      boxShadow: '0 1px 1px rgba(0,0,0,0.08)',
+                      overflowWrap: 'anywhere',
                     }}
                   >
-                    {item.content}
-                  </p>
-                )}
-
-                {item.attachments?.map((path) => (
-                  <div
-                    key={path}
-                    style={{ marginTop: '8px', marginBottom: '8px' }}
-                  >
-                    {imageUrls[path] ? (
-                      <a
-                        href={imageUrls[path]}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    {item.content && (
+                      <p
                         style={{
-                          display: 'block',
-                          width: '100%',
-                          maxWidth: '360px',
+                          margin: '0',
+                          lineHeight: 1.7,
+                          whiteSpace: 'pre-wrap',
+                          color: '#24342c',
+                          fontSize: '13px',
                         }}
                       >
-                        <img
-                          src={imageUrls[path]}
-                          alt="چیٹ میں بھیجی گئی پروڈکٹ تصویر"
-                          loading="lazy"
-                          style={{
-                            display: 'block',
-                            width: '100%',
-                            maxWidth: '360px',
-                            maxHeight: '300px',
-                            height: 'auto',
-                            objectFit: 'contain',
-                            objectPosition: 'right center',
-                            borderRadius: '9px',
-                            border: '1px solid #e5e7eb',
-                            background: '#fff',
-                          }}
-                        />
-                      </a>
-                    ) : (
-                      <div
-                        style={{
-                          padding: '10px',
-                          color: '#777',
-                          background: '#f3f6f4',
-                          borderRadius: '8px',
-                          fontSize: '11px',
-                        }}
-                      >
-                        تصویر لوڈ ہو رہی ہے...
-                      </div>
+                        {item.content}
+                      </p>
                     )}
-                  </div>
-                ))}
 
-                <div
-                  style={{
-                    fontSize: '10px',
-                    color: '#89938d',
-                    marginTop: '6px',
-                  }}
-                >
-                  {new Date(item.created_at).toLocaleString('ur-PK')}
+                    {item.attachments?.map((path) => (
+                      <div
+                        key={path}
+                        style={{ marginTop: '7px', marginBottom: '3px' }}
+                      >
+                        {imageUrls[path] ? (
+                          <a
+                            href={imageUrls[path]}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'block',
+                              width: '100%',
+                              maxWidth: '360px',
+                            }}
+                          >
+                            <img
+                              src={imageUrls[path]}
+                              alt="چیٹ میں بھیجی گئی پروڈکٹ تصویر"
+                              loading="lazy"
+                              style={{
+                                display: 'block',
+                                width: '100%',
+                                maxWidth: '360px',
+                                maxHeight: '300px',
+                                height: 'auto',
+                                objectFit: 'contain',
+                                objectPosition: 'right center',
+                                borderRadius: '8px',
+                                border: '1px solid #e5e7eb',
+                                background: '#fff',
+                              }}
+                            />
+                          </a>
+                        ) : (
+                          <div
+                            style={{
+                              padding: '10px',
+                              color: '#777',
+                              background: '#f3f6f4',
+                              borderRadius: '8px',
+                              fontSize: '11px',
+                            }}
+                          >
+                            تصویر لوڈ ہو رہی ہے...
+                          </div>
+                        )}
+                      </div>
+                    ))}
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        alignItems: 'center',
+                        gap: '5px',
+                        marginTop: item.content || item.attachments?.length ? '3px' : 0,
+                        color: '#718078',
+                        fontSize: '9px',
+                        lineHeight: 1.2,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {new Date(item.created_at).toLocaleTimeString('ur-PK', {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                      {isMine && (
+                        <span aria-label="آپ کا پیغام" style={{ color: '#4b9b82' }}>
+                          ✓✓
+                        </span>
+                      )}
+                    </div>
+                  </article>
                 </div>
-              </article>
-            ))
+              );
+            })
           )}
         </section>
 
