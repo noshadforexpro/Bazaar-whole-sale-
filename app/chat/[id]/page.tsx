@@ -196,6 +196,7 @@ export default function ChatPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageUrlsRef = useRef<Record<string, string>>({});
   const latestMessagesRef = useRef<ChatMessage[]>([]);
+  const shouldAutoScrollRef = useRef(false);
 
   const refreshImageUrls = useCallback(
     async (messageList: ChatMessage[], force = false) => {
@@ -262,9 +263,28 @@ export default function ChatPage() {
       }
 
       const loadedMessages: ChatMessage[] = result.messages ?? [];
+      const previousMessages = latestMessagesRef.current;
+      const messagesChanged =
+        loadedMessages.length !== previousMessages.length ||
+        loadedMessages.some(
+          (item, index) => item.id !== previousMessages[index]?.id
+        );
 
-      latestMessagesRef.current = loadedMessages;
-      setMessages(loadedMessages);
+      if (messagesChanged) {
+        const container = messagesRef.current;
+        const distanceFromBottom = container
+          ? container.scrollHeight - container.scrollTop - container.clientHeight
+          : 0;
+        const isNearBottom = !container || distanceFromBottom < 100;
+
+        // پہلی مرتبہ چیٹ کھلے تو نیچے جائیں؛ بعد میں صرف اسی وقت
+        // نیچے رہیں جب صارف پہلے ہی تازہ ترین پیغامات دیکھ رہا ہو۔
+        shouldAutoScrollRef.current =
+          previousMessages.length === 0 || isNearBottom;
+
+        latestMessagesRef.current = loadedMessages;
+        setMessages(loadedMessages);
+      }
 
       await refreshImageUrls(loadedMessages);
     } catch {
@@ -325,14 +345,18 @@ export default function ChatPage() {
   }, [refreshImageUrls]);
 
   useEffect(() => {
+    if (!shouldAutoScrollRef.current) return;
+
     const container = messagesRef.current;
 
     if (container) {
       container.scrollTo({
         top: container.scrollHeight,
-        behavior: 'smooth',
+        behavior: 'auto',
       });
     }
+
+    shouldAutoScrollRef.current = false;
   }, [messages]);
 
   const handleMessageChange = (
@@ -847,7 +871,7 @@ const result = await response.json();
         <header
           style={{
             flexShrink: 0,
-            padding: '5px 10px',
+            padding: '3px 9px',
             background: '#123d32',
             color: '#fff',
             display: 'flex',
@@ -857,14 +881,15 @@ const result = await response.json();
           }}
         >
           <div>
-            <h1 style={{ margin: 0, fontSize: '15px' }}>
+            <h1 style={{ margin: 0, fontSize: '14px', lineHeight: 1.25 }}>
               <MessageCircle
                 size={17}
                 style={{ verticalAlign: 'middle', marginLeft: '6px' }}
               />
               بازار چیٹ
             </h1>
-            <small style={{ opacity: 0.85, fontSize: '9px' }}>
+            <small style={{ opacity: 0.85, fontSize: '8px', lineHeight: 1.2 }}>
+              
               خریدار اور سیلر کی محفوظ گفتگو
             </small>
           </div>
@@ -888,7 +913,7 @@ const result = await response.json();
         <div
           style={{
             flexShrink: 0,
-            padding: '3px 6px',
+            padding: '2px 6px',
             background: '#ecfdf3',
             borderBottom: '1px solid #d1fae5',
           }}
@@ -899,7 +924,7 @@ const result = await response.json();
             disabled={supportLoading}
             style={{
               width: '100%',
-              padding: '5px 8px',
+              padding: '4px 8px',
               border: '1px solid #86c9a3',
               background: 'linear-gradient(135deg, #15803d, #166534)',
               color: '#fff',
@@ -921,43 +946,46 @@ const result = await response.json();
                 gap: '8px',
               }}
             >
-              <Headset size={17} />
+              <Headset size={15} />
               <span>
-                <strong style={{ display: 'block', fontSize: '11px' }}>
+                <strong style={{ display: 'block', fontSize: '10px', lineHeight: 1.2 }}>
+                  
                   {supportLoading
                     ? 'درخواست بھیجی جا رہی ہے...'
                     : 'بازار ایڈمن سے مدد حاصل کریں'}
                 </strong>
-                <small style={{ fontSize: '9px', opacity: 0.9 }}>
+                <small style={{ fontSize: '8px', opacity: 0.9, lineHeight: 1.15 }}>
+                  
                   مسئلہ یا شکایت ہو تو رابطہ کریں۔
                 </small>
               </span>
             </span>
 
-            <ChevronLeft size={19} />
+            <ChevronLeft size={17} />
           </button>
         </div>
 
         <div
           style={{
             flexShrink: 0,
-            padding: '3px 8px',
+            padding: '2px 7px',
             background: '#edf7f1',
             color: '#246044',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            fontSize: '9px',
+            fontSize: '8px',
+            lineHeight: 1.2,
           }}
         >
-          <ShieldCheck size={13} />
+          <ShieldCheck size={12} />
           گفتگو محفوظ ہے۔ رابطہ معلومات اور آف پلیٹ فارم رابطے کے فلٹر لاگو ہیں۔
         </div>
 
         <div
           style={{
             flexShrink: 0,
-            padding: '4px 10px',
+            padding: '3px 9px',
             borderBottom: '1px solid #eee',
             display: 'flex',
             justifyContent: 'space-between',
@@ -975,7 +1003,7 @@ const result = await response.json();
             style={{
               border: '1px solid #ddd',
               background: '#fff',
-              padding: '5px 9px',
+              padding: '4px 8px',
               borderRadius: '7px',
               cursor: 'pointer',
               display: 'flex',
@@ -1688,8 +1716,8 @@ const result = await response.json();
           onSubmit={sendMessage}
           style={{
             flexShrink: 0,
-            padding: '5px 8px',
-            paddingBottom: 'max(5px, env(safe-area-inset-bottom))',
+            padding: '4px 7px',
+            paddingBottom: 'max(4px, env(safe-area-inset-bottom))',
             borderTop: '1px solid #eee',
             background: '#fff',
           }}
@@ -1698,9 +1726,9 @@ const result = await response.json();
             htmlFor="chat-message"
             style={{
               display: 'block',
-              marginBottom: '3px',
+              marginBottom: '2px',
               fontWeight: 600,
-              fontSize: '10px',
+              fontSize: '9px',
             }}
           >
             اپنا پیغام لکھیں
@@ -1717,10 +1745,10 @@ const result = await response.json();
             style={{
               display: 'block',
               width: '100%',
-              minHeight: '38px',
-              maxHeight: '76px',
+              minHeight: '34px',
+              maxHeight: '58px',
               boxSizing: 'border-box',
-              padding: '7px 9px',
+              padding: '5px 8px',
               border: '1px solid #dce3df',
               borderRadius: '9px',
               resize: 'none',
@@ -1746,10 +1774,11 @@ const result = await response.json();
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: '7px',
-              marginTop: '5px',
+              marginTop: '4px',
             }}
           >
-            <small style={{ color: '#888', fontSize: '10px' }}>
+            <small style={{ color: '#888', fontSize: '9px' }}>
+              
               {message.length}/5000
             </small>
 
@@ -1769,14 +1798,14 @@ const result = await response.json();
                   color: '#176b4b',
                   border: '1px solid #b8d9c6',
                   borderRadius: '8px',
-                  padding: '7px 9px',
+                  padding: '6px 8px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
                   cursor: uploadingImage || sending ? 'not-allowed' : 'pointer',
                   opacity: uploadingImage || sending ? 0.6 : 1,
                   fontFamily: 'inherit',
-                  fontSize: '12px',
+                  fontSize: '11px',
                   fontWeight: 600,
                 }}
               >
@@ -1799,7 +1828,7 @@ const result = await response.json();
                   color: '#fff',
                   border: 0,
                   borderRadius: '8px',
-                  padding: '7px 10px',
+                  padding: '6px 9px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -1824,8 +1853,8 @@ const result = await response.json();
             style={{
               display: 'block',
               color: '#999',
-              marginTop: '3px',
-              fontSize: '9px',
+              marginTop: '2px',
+              fontSize: '8px',
             }}
           >
             JPG، PNG اور WebP تصاویر، زیادہ سے زیادہ 5 MB۔
