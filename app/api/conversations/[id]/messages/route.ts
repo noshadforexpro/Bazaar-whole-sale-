@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-
+import { enforceRateLimit } from '@/lib/security/rate-limit';
 export const dynamic = 'force-dynamic';
 
 type RouteContext = {
@@ -133,7 +133,14 @@ export async function GET(
     if ('error' in access) {
       return access.error;
     }
+const rateLimitResponse = await enforceRateLimit(
+  supabase,
+  'chat_read'
+);
 
+if (rateLimitResponse) {
+  return rateLimitResponse;
+}
     const { data: messages, error } = await supabase
       .from('messages')
       .select(
@@ -183,7 +190,14 @@ export async function POST(
     if ('error' in access) {
       return access.error;
     }
+const rateLimitResponse = await enforceRateLimit(
+  supabase,
+  'chat_message'
+);
 
+if (rateLimitResponse) {
+  return rateLimitResponse;
+}
     if (access.conversation.status === 'closed') {
       return NextResponse.json(
         { error: 'یہ گفتگو بند ہو چکی ہے۔' },
