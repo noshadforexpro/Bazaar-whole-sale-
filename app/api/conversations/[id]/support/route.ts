@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-
+import { enforceRateLimit } from '@/lib/security/rate-limit';
 export const dynamic = 'force-dynamic';
 
 type RouteContext = {
@@ -39,7 +39,15 @@ export async function POST(
         { status: 401 }
       );
     }
+    // ایڈمن سپورٹ درخواستوں کی حفاظتی حد
+    const rateLimitResponse = await enforceRateLimit(
+      supabase,
+      'conversation_create'
+    );
 
+    if (rateLimitResponse) {
+      return rateLimitResponse;
+    }
     // محفوظ سرور کلائنٹ
     const admin = createAdminClient();
 
