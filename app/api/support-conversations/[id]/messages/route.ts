@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-
+import { enforceRateLimit } from '@/lib/security/rate-limit';
 export const dynamic = 'force-dynamic';
 
 type RouteContext = {
@@ -87,7 +87,14 @@ export async function GET(
         { status: access.status }
       );
     }
+    const rateLimitResponse = await enforceRateLimit(
+      supabase,
+      'chat_read'
+    );
 
+    if (rateLimitResponse) {
+      return rateLimitResponse;
+    }
     const admin = createAdminClient();
 
     const { data: messages, error } = await admin
@@ -159,7 +166,14 @@ export async function POST(
         { status: access.status }
       );
     }
+    const rateLimitResponse = await enforceRateLimit(
+      supabase,
+      'support_message'
+    );
 
+    if (rateLimitResponse) {
+      return rateLimitResponse;
+    }
     if (access.conversation.status !== 'open') {
       return NextResponse.json(
         { error: 'یہ سپورٹ گفتگو بند ہو چکی ہے۔' },
