@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { signUpAction } from '@/app/auth/actions';
+import { Turnstile } from '@marsidev/react-turnstile';
 
 type LocationData = {
   latitude: number;
@@ -169,6 +170,7 @@ export default function SignupPage() {
   'buyer' | 'seller' | 'representative'
 >('buyer');
   const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
   
 const [referralCode, setReferralCode] = useState('');
   
@@ -726,9 +728,38 @@ const [referralCode, setReferralCode] = useState('');
             </p>
           </fieldset>
 
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              padding: '10px 0',
+            }}
+          >
+            <Turnstile
+              siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+              onSuccess={(token) => setCaptchaToken(token)}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => setCaptchaToken('')}
+            />
+          </div>
+
+          {!captchaToken && (
+            <p
+              role="status"
+              style={{
+                color: '#b45309',
+                fontSize: 13,
+                textAlign: 'center',
+              }}
+            >
+              اکاؤنٹ بنانے سے پہلے سیکیورٹی چیک مکمل کریں۔
+            </p>
+          )}
+
           <button
             className="primary"
             type="submit"
+            disabled={!captchaToken}
             style={{ width: '100%', padding: 14 }}
           >
             اکاؤنٹ بنائیں
