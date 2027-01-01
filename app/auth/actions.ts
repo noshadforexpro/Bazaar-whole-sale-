@@ -507,9 +507,14 @@ export async function updatePasswordAction(formData: FormData) {
 export async function signInAction(formData: FormData) {
   const email = field(formData, 'email').toLowerCase();
   const password = String(formData.get('password') ?? '');
+  const captchaToken = field(formData, 'cf-turnstile-response');
 
   if (!email || !password) {
     go('/login', 'error', 'ای میل اور پاس ورڈ درج کریں۔');
+  }
+
+  if (!captchaToken) {
+    go('/login', 'error', 'براہ کرم سیکیورٹی چیک مکمل کریں۔');
   }
 
   const supabase = await createClient();
@@ -517,10 +522,13 @@ export async function signInAction(formData: FormData) {
   const { error } = await supabase.auth.signInWithPassword({
     email,
     password,
+    options: {
+      captchaToken,
+    },
   });
 
   if (error) {
-    go('/login', 'error', 'ای میل یا پاس ورڈ درست نہیں ہے۔');
+    go('/login', 'error', 'ای میل یا پاس ورڈ درست نہیں ہے، یا سیکیورٹی چیک ناکام ہوا ہے۔');
   }
 
   redirect('/dashboard');
