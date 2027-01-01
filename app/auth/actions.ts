@@ -1,810 +1,781 @@
-'use server';
+'use client';
 
-import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import Link from 'next/link';
+import { signUpAction } from '@/app/auth/actions';
+import { Turnstile } from '@marsidev/react-turnstile';
 
-function field(formData: FormData, name: string): string {
-  return String(formData.get(name) ?? '').trim();
-}
+type LocationData = {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+};
 
-function go(path: string, type: string, message: string): never {
-  redirect(`${path}?${type}=${encodeURIComponent(message)}`);
-}
+type PinLocation = {
+  latitude: number;
+  longitude: number;
+};
 
-function validAccuracy(value: string): number | null {
-  if (!value) return null;
+function BusinessMap({
+  selected,
+  onSelect,
+}: {
+  selected: PinLocation | null;
+  onSelect: (location: PinLocation) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);
+  const leafletRef = useRef<any>(null);
+  const markerRef = useRef<any>(null);
+  const onSelectRef = useRef(onSelect);
+  const [ready, setReady] = useState(false);
 
-  const number = Number(value);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
 
-  if (!Number.isFinite(number) || number <= 0) {
-    return null;
-  }
+  useEffect(() => {
+    let cancelled = false;
 
-  return number;
-}
-function validGpsPair(latitude: string, longitude: string): boolean {
-  if (!latitude || !longitude) return false;
+    async function initializeMap() {
+      const L = await import('leaflet');
 
-  const lat = Number(latitude);
-  const lng = Number(longitude);
+      if (cancelled || !containerRef.current) return;
+
+      leafletRef.current = L;
+
+      const map = L.map(containerRef.current, {
+        zoomControl: true,
+        scrollWheelZoom: true,
+        maxZoom: 19,
+      }).setView([30.3753, 69.3451], 5);
+
+      mapRef.current = map;
+
+      L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19,
+          maxNativeZoom: 19,
+        }
+      ).addTo(map);
+
+      map.on('click', (event: any) => {
+        onSelectRef.current({
+          latitude: event.latlng.lat,
+          longitude: event.latlng.lng,
+        });
+      });
+
+      setReady(true);
+
+      setTimeout(() => {
+        if (!cancelled) {
+          map.invalidateSize();
+        }
+      }, 300);
+    }
+
+    initializeMap();
+
+    return () => {
+      cancelled = true;
+
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+        markerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !selected || !mapRef.current || !leafletRef.current) {
+      return;
+    }
+
+    const L = leafletRef.current;
+    const map = mapRef.current;
+
+    const position: [number, number] = [
+      selected.latitude,
+      selected.longitude,
+    ];
+
+    if (!markerRef.current) {
+      const icon = L.divIcon({
+        className: '',
+        html: `
+          <div style="
+            width:24px;
+            height:24px;
+            background:#dc2626;
+            border:3px solid white;
+            border-radius:50% 50% 50% 0;
+            transform:rotate(-45deg);
+            box-shadow:0 2px 6px #555;
+          "></div>
+        `,
+        iconSize: [24, 24],
+        iconAnchor: [12, 24],
+      });
+
+      markerRef.current = L.marker(position, {
+        draggable: true,
+        icon,
+      }).addTo(map);
+
+      markerRef.current.on('dragend', () => {
+        const point = markerRef.current.getLatLng();
+
+        onSelectRef.current({
+          latitude: point.lat,
+          longitude: point.lng,
+        });
+      });
+    } else {
+      markerRef.current.setLatLng(position);
+    }
+
+    // GPS ملتے ہی نقشہ گلی اور محلے تک زوم کرے گا
+    map.flyTo(position, 18, {
+      animate: true,
+      duration: 1.2,
+    });
+
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 300);
+
+  }, [selected, ready]);
 
   return (
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180
+    <div
+      ref={containerRef}
+      style={{
+        width: '100%',
+        height: 400,
+        borderRadius: 10,
+        border: '1px solid var(--line)',
+        zIndex: 1,
+        background: '#e5e7eb',
+      }}
+    />
   );
 }
-async function validCnicImage(
-  value: FormDataEntryValue | null
-): Promise<boolean> {
-  if (!(value instanceof File)) return false;
 
-  if (value.size === 0 || value.size > 5 * 1024 * 1024) {
-    return false;
-  }
+export default function SignupPage() {
+  const [role, setRole] = useState<
+  'buyer' | 'seller' | 'representative'
+>('buyer');
+  const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  
+const [referralCode, setReferralCode] = useState('');
+  
+  const [registrationLocation, setRegistrationLocation] =
+    useState<LocationData | null>(null);
 
-  if (value.type !== 'image/jpeg' && value.type !== 'image/png') {
-    return false;
-  }
+  const [businessLocation, setBusinessLocation] =
+    useState<LocationData | null>(null);
 
-  const bytes = new Uint8Array(
-    await value.slice(0, 8).arrayBuffer()
+  const [businessPin, setBusinessPin] =
+    useState<PinLocation | null>(null);
+
+  const [registrationStatus, setRegistrationStatus] = useState('');
+  const [businessStatus, setBusinessStatus] = useState('');
+  const [loadingLocation, setLoadingLocation] = useState('');
+
+  const selectBusinessPin = useCallback((location: PinLocation) => {
+    setBusinessPin(location);
+  }, []);
+
+ useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+
+  setError(params.get('error') || '');
+
+  setReferralCode(
+    (params.get('ref') || '').toUpperCase()
   );
+}, []);
+  
+  function captureLocation(type: 'registration' | 'business') {
+    if (!navigator.geolocation) {
+      const msg = 'آپ کے براؤزر میں GPS کی سہولت دستیاب نہیں۔';
 
-  const isJpeg =
-    bytes[0] === 0xff &&
-    bytes[1] === 0xd8 &&
-    bytes[2] === 0xff;
+      if (type === 'registration') setRegistrationStatus(msg);
+      else setBusinessStatus(msg);
 
-  const isPng =
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a;
-
-  return value.type === 'image/jpeg' ? isJpeg : isPng;
-}
-export async function signUpAction(formData: FormData) {
-  const fullName = field(formData, 'full_name');
-  const phone = field(formData, 'phone');
-  const email = field(formData, 'email').toLowerCase();
-  const password = String(formData.get('password') ?? '');
-  const role = field(formData, 'role');
-  const city = field(formData, 'city');
-const referralCode = field(formData, 'referral_code').toUpperCase();
-  const businessName = field(formData, 'business_name');
-  const businessType = field(formData, 'business_type');
-  const address = field(formData, 'address');
-
-  const cnicNumber = field(formData, 'cnic_number').replace(/[\s-]/g, '');
-  const frontFile = formData.get('cnic_front');
-  const backFile = formData.get('cnic_back');
-
-  const registrationLatitude = field(formData, 'registration_latitude');
-  const registrationLongitude = field(formData, 'registration_longitude');
-  const registrationAccuracy = validAccuracy(
-    field(formData, 'registration_accuracy_m')
-  );
-
-  const businessLatitude = field(formData, 'business_latitude');
-  const businessLongitude = field(formData, 'business_longitude');
-  const businessAccuracy = validAccuracy(
-    field(formData, 'business_accuracy_m')
-  );
-
-  const pinLatitude = field(formData, 'business_pin_latitude');
-  const pinLongitude = field(formData, 'business_pin_longitude');
-
-  if (
-    !fullName ||
-    !email ||
-    password.length < 8 ||
-    !['buyer', 'seller', 'representative'].includes(role)
-  ) {
-    go('/signup', 'error', 'براہ کرم تمام لازمی معلومات درست درج کریں۔');
-  }
-
-  if (role === 'seller' && (!businessName || !city || !address)) {
-    go('/signup', 'error', 'سیلر کے لیے کاروباری نام، شہر اور مکمل پتہ ضروری ہے۔');
-  }
-
-  if (role === 'representative') {
-    if (!city || !/^[0-9]{13}$/.test(cnicNumber)) {
-      go('/signup', 'error', 'نمائندے کے لیے شہر اور درست 13 ہندسوں کا شناختی کارڈ نمبر ضروری ہے۔');
+      return;
     }
 
-    if (
-      !(await validCnicImage(frontFile)) ||
-      !(await validCnicImage(backFile))
-    ) {
-      go('/signup', 'error', 'شناختی کارڈ کی سامنے اور پیچھے والی درست JPG یا PNG تصاویر، زیادہ سے زیادہ 5MB، منتخب کریں۔');
-    }
-  }
+    setLoadingLocation(type);
 
-  if (
-    role === 'seller' &&
-    !validGpsPair(registrationLatitude, registrationLongitude)
-  ) {
-    go('/signup', 'error', 'سیلر کی رجسٹریشن لوکیشن حاصل کریں۔');
-  }
+    const success = (position: GeolocationPosition) => {
+      const location: LocationData = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+      };
 
-  if (
-    role === 'seller' &&
-    !validGpsPair(businessLatitude, businessLongitude)
-  ) {
-    go('/signup', 'error', 'دکان یا گودام کی GPS لوکیشن حاصل کریں۔');
-  }
+      if (type === 'registration') {
+        setRegistrationLocation(location);
 
-  if (
-    role === 'seller' &&
-    !validGpsPair(pinLatitude, pinLongitude)
-  ) {
-    go('/signup', 'error', 'نقشے پر دکان یا گودام کا پن منتخب کریں۔');
-  }
-let referralRepresentativeId: string | null = null;
+        setRegistrationStatus(
+          'رجسٹریشن کی لوکیشن کامیابی سے حاصل ہوگئی۔'
+        );
+      } else {
+        setBusinessLocation(location);
 
-if (role === 'representative' && referralCode) {
-  go('/signup', 'error', 'نمائندے کی رجسٹریشن میں ریفرل کوڈ استعمال نہیں کیا جا سکتا۔');
-}
+        setBusinessPin({
+          latitude: location.latitude,
+          longitude: location.longitude,
+        });
 
-if (
-  (role === 'buyer' || role === 'seller') &&
-  referralCode
-) {
-  const referralAdmin = createAdminClient();
+        setBusinessStatus(
+          'دکان کی GPS لوکیشن حاصل ہوگئی۔ نقشہ خود آپ کی دکان پر زوم ہوگیا ہے۔ ضرورت ہو تو سرخ پن درست کرلیں۔'
+        );
+      }
 
-  const { data: representative, error: referralError } =
-    await referralAdmin
-      .from('representative_applications')
-      .select('user_id')
-      .eq('referral_code', referralCode)
-      .eq('status', 'approved')
-      .maybeSingle();
-
-  if (referralError || !representative) {
-    go(
-      '/signup',
-      'error',
-      'ریفرل کوڈ درست نہیں یا نمائندہ منظور شدہ نہیں ہے۔'
-    );
-  }
-
-  referralRepresentativeId = representative.user_id;
-}
-  const supabase = await createClient();
-
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: `${process.env.APP_URL ?? 'https://bazaar-whole-sale.vercel.app'}/auth/callback?next=/dashboard`,
-      data: {
-        full_name: fullName,
-        phone: phone || null,
-
-        // نمائندہ منظوری تک عام Buyer رہے گا۔
-        role: role === 'representative' ? 'buyer' : role,
-
-        city,
-        business_name: businessName,
-        business_type: businessType,
-        address,
-
-        registration_latitude:
-          role === 'seller' ? registrationLatitude : null,
-        registration_longitude:
-          role === 'seller' ? registrationLongitude : null,
-        registration_accuracy_m:
-          role === 'seller' ? registrationAccuracy : null,
-
-        business_latitude:
-          role === 'seller' ? businessLatitude : null,
-        business_longitude:
-          role === 'seller' ? businessLongitude : null,
-        business_accuracy_m:
-          role === 'seller' ? businessAccuracy : null,
-      },
-    },
-  });
-
-  if (error) go('/signup', 'error', error.message);
-
-  if (!data.user) {
-    go('/signup', 'error', 'اکاؤنٹ نہیں بن سکا۔ دوبارہ کوشش کریں۔');
-  }
-// خریدار یا سیلر کا ریفرل صرف ایک مرتبہ محفوظ کریں۔
-if (
-  referralRepresentativeId &&
-  (role === 'buyer' || role === 'seller')
-) {
-  const referralAdmin = createAdminClient();
-
-  const { error: attributionError } = await referralAdmin
-    .from('referral_attributions')
-    .insert({
-      user_id: data.user.id,
-      representative_id: referralRepresentativeId,
-      referred_role: role,
-      referral_code: referralCode,
-    });
-
-  if (attributionError) {
-    await referralAdmin.auth.admin.deleteUser(data.user.id);
-
-    go(
-      '/signup',
-      'error',
-      'ریفرل ریکارڈ محفوظ نہیں ہوسکا۔ براہ کرم دوبارہ کوشش کریں۔'
-    );
-  }
-}
-  // نمائندے کی درخواست اور CNIC تصاویر محفوظ کریں۔
-  if (role === 'representative') {
-    const admin = createAdminClient();
-
-    const front = frontFile as File;
-    const back = backFile as File;
-
-    const frontPath =
-      `${data.user.id}/cnic_front.${front.type === 'image/png' ? 'png' : 'jpg'}`;
-
-    const backPath =
-      `${data.user.id}/cnic_back.${back.type === 'image/png' ? 'png' : 'jpg'}`;
-
-    const cleanup = async () => {
-      await admin.storage
-        .from('representative-verification')
-        .remove([frontPath, backPath]);
-
-      await admin.auth.admin.deleteUser(data.user!.id);
+      setLoadingLocation('');
     };
 
-    const { error: frontError } = await admin.storage
-      .from('representative-verification')
-      .upload(frontPath, front, {
-        contentType: front.type,
-        upsert: false,
-      });
+    const failure = (geoError: GeolocationPositionError) => {
+      let msg = 'لوکیشن حاصل نہیں ہوسکی۔ دوبارہ کوشش کریں۔';
 
-    if (frontError) {
-      await cleanup();
-      go('/signup', 'error', 'شناختی کارڈ کی سامنے والی تصویر محفوظ نہیں ہوسکی۔ دوبارہ کوشش کریں۔');
+      if (geoError.code === 1) {
+        msg = 'آپ نے GPS کی اجازت نہیں دی۔ براؤزر کی Location Permission فعال کریں۔';
+      } else if (geoError.code === 2) {
+        msg = 'آپ کے آلے کا مقام معلوم نہیں ہوسکا۔ GPS آن کرکے دوبارہ کوشش کریں۔';
+      } else if (geoError.code === 3) {
+        msg = 'GPS کا وقت ختم ہوگیا۔ دوبارہ کوشش کریں۔';
+      }
+
+      if (type === 'registration') setRegistrationStatus(msg);
+      else setBusinessStatus(msg);
+
+      setLoadingLocation('');
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      success,
+      failure,
+      {
+        enableHighAccuracy: true,
+        timeout: 30000,
+        maximumAge: 0,
+      }
+    );
+  }
+
+  return (
+    <main
+      className="wrap"
+      style={{ maxWidth: 680, padding: '34px 0 60px' }}
+    >
+      <Link href="/" className="textbutton">
+        ← ہوم پیج
+      </Link>
+
+      <section
+        style={{
+          background: '#fff',
+          border: '1px solid var(--line)',
+          borderRadius: 18,
+          padding: 24,
+          marginTop: 16,
+        }}
+      >
+        <span className="eyebrow">نیا اکاؤنٹ</span>
+
+        <h1 style={{ fontSize: 28, marginBottom: 6 }}>
+          بازار میں شامل ہوں
+        </h1>
+
+        <p style={{ color: 'var(--muted)', lineHeight: 1.9 }}>
+          بائر یا سیلر اکاؤنٹ بنائیں۔ سیلر اکاؤنٹ مصنوعات لسٹ کرنے سے
+          پہلے ایڈمن کی تصدیق سے گزرے گا۔
+        </p>
+
+        {error && (
+          <p
+            role="alert"
+            style={{
+              background: '#fff0ed',
+              color: '#9a3020',
+              padding: 12,
+              borderRadius: 8,
+            }}
+          >
+            {error}
+          </p>
+        )}
+
+        <form action={signUpAction} style={{ display: 'grid', gap: 13 }}>
+          <label>
+            پورا نام *
+            <input name="full_name" required autoComplete="name" />
+          </label>
+
+          <label>
+            موبائل نمبر
+            <input
+              name="phone"
+              type="tel"
+              placeholder="03XXXXXXXXX"
+              autoComplete="tel"
+            />
+          </label>
+
+          <label>
+            ای میل *
+            <input
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              dir="ltr"
+            />
+          </label>
+
+          <label>
+            پاس ورڈ (کم از کم 8 حروف) *
+            <input
+              name="password"
+              type="password"
+              minLength={8}
+              required
+              autoComplete="new-password"
+              dir="ltr"
+            />
+          </label>
+
+         <label>
+  اکاؤنٹ کی قسم *
+  <select
+    name="role"
+    required
+    value={role}
+    onChange={(e) =>
+      setRole(
+        e.target.value as
+          | 'buyer'
+          | 'seller'
+          | 'representative'
+      )
     }
-
-    const { error: backError } = await admin.storage
-      .from('representative-verification')
-      .upload(backPath, back, {
-        contentType: back.type,
-        upsert: false,
-      });
-
-    if (backError) {
-      await cleanup();
-      go('/signup', 'error', 'شناختی کارڈ کی پچھلی تصویر محفوظ نہیں ہوسکی۔ دوبارہ کوشش کریں۔');
-    }
-
-    const { error: applicationError } = await admin
-      .from('representative_applications')
-      .insert({
-        user_id: data.user.id,
-        city,
-        cnic_number: cnicNumber,
-        cnic_front_path: frontPath,
-        cnic_back_path: backPath,
-        status: 'pending',
-      });
-
-    if (applicationError) {
-      await cleanup();
-      go('/signup', 'error', 'نمائندے کی درخواست محفوظ نہیں ہوسکی۔ دوبارہ کوشش کریں۔');
-    }
-
-    go(
-      '/login',
-      'message',
-      'نمائندے کی درخواست جمع ہوگئی ہے۔ ای میل کی تصدیق کریں؛ ایڈمن کی منظوری کے بعد نمائندے کا اکاؤنٹ فعال ہوگا۔'
-    );
-  }
-
-  // موجودہ Seller کا نظام برقرار رہے گا۔
-  if (role === 'seller') {
-    const admin = createAdminClient();
-
-    const { error: locationError } = await admin
-      .from('seller_locations')
-      .upsert(
-        {
-          seller_id: data.user.id,
-          business_pin_latitude: Number(pinLatitude),
-          business_pin_longitude: Number(pinLongitude),
-        },
-        { onConflict: 'seller_id' }
-      );
-
-    if (locationError) {
-      go(
-        '/login',
-        'message',
-        'اکاؤنٹ بن گیا ہے، لیکن نقشے کا پن محفوظ نہیں ہوسکا۔ براہ کرم ایڈمن سے رابطہ کریں۔'
-      );
-    }
-  }
-
-  go(
-    '/login',
-    'message',
-    'اکاؤنٹ کی تصدیق کے لیے اپنی ای میل چیک کریں۔'
-  );
-}
-export async function signOutAction() {
-  const supabase = await createClient();
-
-  await supabase.auth.signOut();
-
-  redirect('/login?message=' + encodeURIComponent('آپ کامیابی سے لاگ آؤٹ ہوگئے۔'));
-}
-
-export async function reviewSellerAction(formData: FormData) {
-  const sellerId = field(formData, 'seller_id');
-  const decision = field(formData, 'decision');
-  const reviewerNote = field(formData, 'reviewer_note');
-
-  const allowedDecisions = [
-    'verified',
-    'rejected',
-    'under_review',
-    'suspended',
-  ];
-
-  if (!sellerId || !allowedDecisions.includes(decision)) {
-    go('/admin', 'error', 'درخواست کی معلومات درست نہیں ہیں۔');
-  }
-
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    go('/login', 'error', 'براہ کرم دوبارہ لاگ اِن کریں۔');
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single();
-
-  if (profileError || profile?.role !== 'admin') {
-    go('/dashboard', 'error', 'آپ کو یہ کارروائی کرنے کی اجازت نہیں ہے۔');
-  }
-
-  const admin = createAdminClient();
-  const now = new Date().toISOString();
-
-  const { error: sellerError } = await admin
-    .from('seller_profiles')
-    .update({
-      verification_status: decision,
-      verified_at: decision === 'verified' ? now : null,
-      verified_by: decision === 'verified' ? user.id : null,
-    })
-    .eq('user_id', sellerId);
-
-  if (sellerError) {
-    go('/admin', 'error', 'سیلر کی تصدیق کی معلومات اپ ڈیٹ نہیں ہو سکیں۔');
-  }
-
-  const { error: documentsError } = await admin
-    .from('verification_documents')
-    .update({
-      review_status: decision,
-      reviewed_by: user.id,
-      reviewed_at: now,
-      reviewer_note: reviewerNote || null,
-    })
-    .eq('seller_id', sellerId);
-
-  if (documentsError) {
-    go('/admin', 'error', 'دستاویزات کی جائزہ معلومات محفوظ نہیں ہو سکیں۔');
-  }
-
-  const { error: auditError } = await admin
-    .from('audit_logs')
-    .insert({
-      actor_id: user.id,
-      action: `seller_${decision}`,
-      entity_type: 'seller',
-      entity_id: sellerId,
-      details: {
-        decision,
-        reviewer_note: reviewerNote || null,
-      },
-    });
-
-  if (auditError) {
-    go('/admin', 'error', 'آڈٹ ریکارڈ محفوظ نہیں ہو سکا۔');
-  }
-
-  go('/admin', 'message', 'سیلر کی درخواست پر کارروائی مکمل ہوگئی ہے۔');
-}
-export async function resetPasswordAction(formData: FormData) {
-  const email = field(formData, 'email').toLowerCase();
-
-  if (!email) {
-    go('/forgot-password', 'error', 'براہ کرم اپنی ای میل درج کریں۔');
-  }
-
-  const supabase = await createClient();
-
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${process.env.APP_URL}/auth/callback?next=/reset-password`,
-  });
-
-  if (error) {
-    go('/forgot-password', 'error', error.message);
-  }
-
-  go(
-    '/forgot-password',
-    'message',
-    'پاس ورڈ تبدیل کرنے کا لنک آپ کی ای میل پر بھیج دیا گیا ہے۔'
-  );
-}
-
-export async function updatePasswordAction(formData: FormData) {
-  const password = String(formData.get('password') ?? '');
-  const confirmPassword = String(formData.get('confirm_password') ?? '');
-
-  if (password.length < 8) {
-    go('/reset-password', 'error', 'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔');
-  }
-
-  if (password !== confirmPassword) {
-    go('/reset-password', 'error', 'دونوں پاس ورڈ ایک جیسے نہیں ہیں۔');
-  }
-
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    go('/login', 'error', 'پاس ورڈ تبدیل کرنے کے لیے دوبارہ لنک حاصل کریں۔');
-  }
-
-  const { error } = await supabase.auth.updateUser({
-    password,
-  });
-
-  if (error) {
-    go('/reset-password', 'error', error.message);
-  }
-
-  await supabase.auth.signOut();
-
-  go('/login', 'message', 'آپ کا پاس ورڈ کامیابی سے تبدیل ہوگیا ہے۔');
-}
-export async function signInAction(formData: FormData) {
-  const email = field(formData, 'email').toLowerCase();
-  const password = String(formData.get('password') ?? '');
-
-  if (!email || !password) {
-    go('/login', 'error', 'ای میل اور پاس ورڈ درج کریں۔');
-  }
-
-  const supabase = await createClient();
-
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
-
-  if (error) {
-    go('/login', 'error', 'ای میل یا پاس ورڈ درست نہیں ہے۔');
-  }
-
-  redirect('/dashboard');
-}
-export async function uploadVerificationDocumentAction(formData: FormData) {
-  const supabase = await createClient();
-
-  // لاگ اِن صارف کی تصدیق
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    redirect('/login');
-  }
-
-  // صرف سیلر کو اجازت
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  if (profile?.role !== 'seller') {
-    redirect('/dashboard');
-  }
-
-  const documentType = String(
-    formData.get('document_type') ?? ''
-  );
-
-  const allowedTypes = [
-    'identity',
-    'identity_front',
-    'identity_back',
-    'selfie',
-    'business_registration',
-    'shop_photo',
-    'address_proof',
-    'other',
-  ];
-
-  if (!allowedTypes.includes(documentType)) {
-    redirect('/seller/documents?error=' +
-      encodeURIComponent('دستاویز کی قسم درست نہیں ہے۔'));
-  }
-
-  const file = formData.get('document');
-
-  if (!(file instanceof File) || file.size === 0) {
-    redirect('/seller/documents?error=' +
-      encodeURIComponent('براہِ کرم فائل منتخب کریں۔'));
-  }
-
-  // زیادہ سے زیادہ 5MB
-  if (file.size > 5 * 1024 * 1024) {
-    redirect('/seller/documents?error=' +
-      encodeURIComponent('فائل کا سائز 5MB سے زیادہ نہیں ہونا چاہیے۔'));
-  }
-
-  // فائل کی قسم کی جانچ
-  const allowedMimeTypes = [
-    'image/jpeg',
-    'image/png',
-    'application/pdf',
-  ];
-
-  if (!allowedMimeTypes.includes(file.type)) {
-    redirect('/seller/documents?error=' +
-      encodeURIComponent('صرف JPG، PNG یا PDF فائل اپ لوڈ کریں۔'));
-  }
-
-  if (documentType === 'selfie' &&
-      !['image/jpeg', 'image/png'].includes(file.type)) {
-    redirect('/seller/documents?error=' +
-      encodeURIComponent('سیلفی صرف JPG یا PNG میں اپ لوڈ کریں۔'));
-  }
-
-  // اصل فائل فارمیٹ کی جانچ
-  const bytes = new Uint8Array(
-    await file.slice(0, 8).arrayBuffer()
-  );
-
-  const isJpeg =
-    bytes[0] === 0xff &&
-    bytes[1] === 0xd8 &&
-    bytes[2] === 0xff;
-
-  const isPng =
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47;
-
-  const isPdf =
-    bytes[0] === 0x25 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x44 &&
-    bytes[3] === 0x46 &&
-    bytes[4] === 0x2d;
-
-  const validFormat =
-    (file.type === 'image/jpeg' && isJpeg) ||
-    (file.type === 'image/png' && isPng) ||
-    (file.type === 'application/pdf' && isPdf);
-
-  if (!validFormat) {
-    redirect('/seller/documents?error=' +
-      encodeURIComponent('فائل کا اصل فارمیٹ درست نہیں ہے۔'));
-  }
-
-  // محفوظ فائل نام
-  const safeName = file.name
-    .split(/[\\/]/)
-    .pop()!
-    .replace(/[^a-zA-Z0-9._-]/g, '_')
-    .slice(-100);
-
-  const storagePath =
-    `${user.id}/${Date.now()}-${safeName}`;
-
-  // پرائیویٹ Storage میں اپ لوڈ
-  const { error: uploadError } = await supabase.storage
-    .from('seller-verification')
-    .upload(storagePath, file, {
-      contentType: file.type,
-      upsert: false,
-    });
-
-  if (uploadError) {
-    redirect('/seller/documents?error=' +
-      encodeURIComponent('فائل اپ لوڈ نہیں ہو سکی۔ دوبارہ کوشش کریں۔'));
-  }
-
-  // ڈیٹابیس میں ریکارڈ محفوظ
-  const { error: insertError } = await supabase
-    .from('verification_documents')
-    .insert({
-      seller_id: user.id,
-      document_type: documentType,
-      storage_path: storagePath,
-    });
-
-  if (insertError) {
-    // ریکارڈ محفوظ نہ ہو تو اپ لوڈ فائل بھی حذف کریں
-    await supabase.storage
-      .from('seller-verification')
-      .remove([storagePath]);
-
-    redirect('/seller/documents?error=' +
-      encodeURIComponent('دستاویز کا ریکارڈ محفوظ نہیں ہو سکا۔'));
-  }
-
-  redirect('/seller/documents?message=' +
-    encodeURIComponent('دستاویز کامیابی سے اپ لوڈ ہو گئی ہے۔'));
-}
-export async function reviewRepresentativeAction(formData: FormData) {
-  const representativeId = field(formData, 'representative_id');
-  const decision = field(formData, 'decision');
-  const reviewerNote = field(formData, 'reviewer_note');
-
-  if (
-    !representativeId ||
-    !['approved', 'rejected'].includes(decision)
-  ) {
-    go(
-      '/admin/representatives',
-      'error',
-      'درخواست کی معلومات درست نہیں ہیں۔'
-    );
-  }
-
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    go('/login', 'error', 'براہ کرم دوبارہ لاگ اِن کریں۔');
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single();
-
-  if (profileError || profile?.role !== 'admin') {
-    go(
-      '/dashboard',
-      'error',
-      'آپ کو یہ کارروائی کرنے کی اجازت نہیں ہے۔'
-    );
-  }
-
-  const admin = createAdminClient();
-  const now = new Date().toISOString();
-
-  const { data: application, error: applicationError } = await admin
-    .from('representative_applications')
-    .select('user_id, status, referral_code')
-    .eq('user_id', representativeId)
-    .maybeSingle();
-
-  if (applicationError || !application) {
-    go(
-      '/admin/representatives',
-      'error',
-      'نمائندے کی درخواست نہیں ملی۔'
-    );
-  }
-
-  if (application.status !== 'pending') {
-    go(
-      '/admin/representatives',
-      'error',
-      'اس درخواست پر پہلے ہی کارروائی ہو چکی ہے۔'
-    );
-  }
-
-  const referralCode =
-    decision === 'approved'
-      ? `BAZ-REP-${representativeId.replace(/-/g, '').slice(0, 12).toUpperCase()}`
-      : null;
-
-  if (decision === 'approved') {
-    const { error: roleError } = await admin
-      .from('profiles')
-      .update({ role: 'representative' })
-      .eq('id', representativeId);
-
-    if (roleError) {
-      go(
-        '/admin/representatives',
-        'error',
-        'نمائندے کا اکاؤنٹ فعال نہیں ہو سکا۔'
-      );
-    }
-  }
-
-  const { error: updateError } = await admin
-    .from('representative_applications')
-    .update({
-      status: decision,
-      referral_code: referralCode,
-      reviewed_by: user.id,
-      reviewed_at: now,
-      reviewer_note: reviewerNote || null,
-      updated_at: now,
-    })
-    .eq('user_id', representativeId)
-    .eq('status', 'pending');
-
-  if (updateError) {
-    go(
-      '/admin/representatives',
-      'error',
-      'درخواست کا اسٹیٹس محفوظ نہیں ہو سکا۔'
-    );
-  }
-
-  const { error: auditError } = await admin
-    .from('audit_logs')
-    .insert({
-      actor_id: user.id,
-      action: `representative_${decision}`,
-      entity_type: 'representative',
-      entity_id: representativeId,
-      details: {
-        decision,
-        reviewer_note: reviewerNote || null,
-        referral_code: referralCode,
-      },
-    });
-
-  if (auditError) {
-    go(
-      '/admin/representatives',
-      'error',
-      'آڈٹ ریکارڈ محفوظ نہیں ہو سکا۔'
-    );
-  }
-
-  go(
-    '/admin/representatives',
-    'message',
-    decision === 'approved'
-      ? 'نمائندے کی درخواست منظور ہوگئی ہے۔ ریفرل کوڈ بھی بن گیا ہے۔'
-      : 'نمائندے کی درخواست مسترد ہوگئی ہے۔'
+  >
+    <option value="buyer">
+      بائر — ہول سیل مال خریدنا ہے
+    </option>
+
+    <option value="seller">
+      سیلر — ہول سیل مال فروخت کرنا ہے
+    </option>
+
+    <option value="representative">
+      نمائندہ — بازار کے لیے کام کرنا ہے
+    </option>
+  </select>
+</label>
+
+          <label>
+            شہر
+            <select name="city" defaultValue="">
+              <option value="">شہر منتخب کریں</option>
+              {[
+                'کراچی',
+                'لاہور',
+                'اسلام آباد',
+                'راولپنڈی',
+                'پشاور',
+                'کوئٹہ',
+                'فیصل آباد',
+                'ملتان',
+                'حیدرآباد',
+                'دیگر',
+              ].map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </select>
+          </label>
+         {(role === 'buyer' || role === 'seller') && (
+  <label>
+    نمائندے کا ریفرل کوڈ (اگر موجود ہو)
+    <input
+      name="referral_code"
+      type="text"
+      value={referralCode}
+      onChange={(e) =>
+        setReferralCode(e.target.value.toUpperCase().trim())
+      }
+      placeholder="مثلاً BAZ-REP-XXXXXXXXXXXX"
+      maxLength={30}
+      dir="ltr"
+    />
+    <small style={{ color: 'var(--muted)' }}>
+      اگر نمائندے کے لنک سے آئے ہیں تو یہ کوڈ خود درج ہوجائے گا۔
+    </small>
+  </label>
+)} 
+{role === 'representative' && (
+  <fieldset
+    style={{
+      border: '1px solid var(--line)',
+      borderRadius: 12,
+      padding: 14,
+      display: 'grid',
+      gap: 12,
+    }}
+  >
+    <legend style={{ fontWeight: 700, padding: '0 8px' }}>
+      بازار کے نمائندے کی معلومات
+    </legend>
+
+    <p style={{ color: 'var(--muted)', lineHeight: 1.8 }}>
+      نمائندے کی رجسٹریشن ایڈمن کی منظوری سے مشروط ہے۔
+      شناختی کارڈ کی معلومات نجی رکھی جائیں گی۔
+    </p>
+
+    <label>
+      شناختی کارڈ نمبر (13 ہندسے) *
+      <input
+        name="cnic_number"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]{13}"
+        minLength={13}
+        maxLength={13}
+        placeholder="3520212345671"
+        required
+        dir="ltr"
+      />
+    </label>
+
+    <label>
+      شناختی کارڈ کا فرنٹ حصہ *
+      <input
+        type="file"
+        name="cnic_front"
+        accept="image/jpeg,image/png"
+        required
+      />
+    </label>
+
+    <label>
+      شناختی کارڈ کا بیک حصہ *
+      <input
+        type="file"
+        name="cnic_back"
+        accept="image/jpeg,image/png"
+        required
+      />
+    </label>
+
+    <p style={{ color: 'var(--muted)', fontSize: 12 }}>
+      دونوں تصاویر JPG یا PNG میں ہوں اور ہر تصویر کا
+      سائز 5MB سے زیادہ نہ ہو۔
+    </p>
+
+    <p style={{ color: '#b45309', fontWeight: 600 }}>
+      نوٹ: ایڈمن کی منظوری تک نمائندے کا اکاؤنٹ زیرِ انتظار رہے گا۔
+    </p>
+  </fieldset>
+)}
+          <fieldset
+            style={{
+              border: '1px solid var(--line)',
+              borderRadius: 12,
+              padding: 14,
+              display: 'grid',
+              gap: 12,
+            }}
+          >
+            <legend style={{ fontWeight: 700, padding: '0 8px' }}>
+              سیلر کی معلومات
+            </legend>
+
+            <label>
+              کاروبار / دکان کا نام
+              <input name="business_name" />
+            </label>
+
+            <label>
+              کاروبار کی قسم
+              <input
+                name="business_type"
+                placeholder="مثلاً گارمنٹس، کریانہ، الیکٹرانکس"
+              />
+            </label>
+
+            <label>
+              کاروبار کا مکمل پتہ
+              <textarea name="address" rows={3} />
+            </label>
+          </fieldset>
+
+          <fieldset
+            style={{
+              border: '1px solid var(--line)',
+              borderRadius: 12,
+              padding: 14,
+              display: 'grid',
+              gap: 12,
+            }}
+          >
+            <legend style={{ fontWeight: 700, padding: '0 8px' }}>
+              سیلر کی GPS لوکیشن کی تصدیق
+            </legend>
+
+            <p style={{ color: 'var(--muted)', lineHeight: 1.8, margin: 0 }}>
+              دھوکہ دہی سے بچاؤ اور کاروباری تصدیق کے لیے دونوں مقامات
+              محفوظ کیے جائیں گے۔ آپ کی GPS لوکیشن عوامی کیٹلاگ میں
+              نہیں دکھائی جائے گی۔
+            </p>
+
+            <input
+              type="hidden"
+              name="registration_latitude"
+              value={registrationLocation?.latitude ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="registration_longitude"
+              value={registrationLocation?.longitude ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="registration_accuracy_m"
+              value={registrationLocation?.accuracy ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_latitude"
+              value={businessLocation?.latitude ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_longitude"
+              value={businessLocation?.longitude ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_accuracy_m"
+              value={businessLocation?.accuracy ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_pin_latitude"
+              value={businessPin?.latitude ?? ''}
+            />
+
+            <input
+              type="hidden"
+              name="business_pin_longitude"
+              value={businessPin?.longitude ?? ''}
+            />
+
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 9,
+                padding: 12,
+              }}
+            >
+              <b>1۔ رجسٹریشن کے وقت آپ کی موجودہ لوکیشن</b>
+
+              <p style={{ color: 'var(--muted)', fontSize: 13 }}>
+                جہاں آپ اس وقت بیٹھ کر اکاؤنٹ بنا رہے ہیں۔
+              </p>
+
+              <button
+                type="button"
+                className="outline"
+                disabled={loadingLocation !== ''}
+                onClick={() => captureLocation('registration')}
+              >
+                {loadingLocation === 'registration'
+                  ? 'لوکیشن حاصل ہو رہی ہے...'
+                  : 'میری موجودہ لوکیشن حاصل کریں'}
+              </button>
+
+              {registrationStatus && (
+                <p
+                  role="status"
+                  style={{
+                    color: registrationLocation ? 'green' : '#b42318',
+                  }}
+                >
+                  {registrationStatus}
+                </p>
+              )}
+
+              {registrationLocation && (
+                <small>
+                  GPS درستگی: تقریباً{' '}
+                  {Math.round(registrationLocation.accuracy)} میٹر
+                </small>
+              )}
+            </div>
+
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 9,
+                padding: 12,
+              }}
+            >
+              <b>2۔ دکان / گودام کی لوکیشن</b>
+
+              <p style={{ color: 'var(--muted)', fontSize: 13 }}>
+                یہ بٹن دکان یا گودام پر موجود ہو کر دبائیں۔
+              </p>
+
+              <button
+                type="button"
+                className="outline"
+                disabled={loadingLocation !== ''}
+                onClick={() => captureLocation('business')}
+              >
+                {loadingLocation === 'business'
+                  ? 'لوکیشن حاصل ہو رہی ہے...'
+                  : 'دکان / گودام کی لوکیشن حاصل کریں'}
+              </button>
+
+              {businessStatus && (
+                <p
+                  role="status"
+                  style={{
+                    color: businessLocation ? 'green' : '#b42318',
+                  }}
+                >
+                  {businessStatus}
+                </p>
+              )}
+
+              {businessLocation && (
+                <small>
+                  GPS درستگی: تقریباً{' '}
+                  {Math.round(businessLocation.accuracy)} میٹر
+                </small>
+              )}
+            </div>
+
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 9,
+                padding: 12,
+              }}
+            >
+              <b>3۔ نقشے پر دکان یا گودام کا صحیح مقام منتخب کریں</b>
+
+              <p
+                style={{
+                  color: 'var(--muted)',
+                  fontSize: 13,
+                  lineHeight: 1.8,
+                }}
+              >
+                پہلے دکان کی GPS لوکیشن حاصل کریں۔ نقشہ خود آپ کی
+                دکان پر زوم ہوگا۔ پھر ضرورت کے مطابق سرخ پن کو
+                ماؤس یا انگلی سے گھسیٹ کر درست جگہ پر رکھیں۔
+              </p>
+
+              <BusinessMap
+                selected={businessPin}
+                onSelect={selectBusinessPin}
+              />
+
+              {businessPin ? (
+                <p
+                  role="status"
+                  style={{ color: 'green', fontSize: 13 }}
+                >
+                  نقشے کا پن منتخب ہوگیا ہے۔
+                  <br />
+                  Latitude: {businessPin.latitude.toFixed(6)}
+                  <br />
+                  Longitude: {businessPin.longitude.toFixed(6)}
+                </p>
+              ) : (
+                <p style={{ color: '#b42318', fontSize: 13 }}>
+                  ابھی نقشے پر دکان کا پن منتخب نہیں کیا گیا۔
+                </p>
+              )}
+            </div>
+
+            <p
+              style={{
+                fontSize: 12,
+                color: 'var(--muted)',
+                lineHeight: 1.8,
+              }}
+            >
+              نوٹ: GPS کی اجازت دینا ضروری ہے۔ نقشے کا پن دکان کی
+              جگہ کی نشاندہی کے لیے ہے؛ ایڈمن دیگر دستاویزات اور
+              شواہد بھی چیک کرے گا۔
+            </p>
+          </fieldset>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              padding: '10px 0',
+            }}
+          >
+            <Turnstile
+              siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+              onSuccess={(token) => setCaptchaToken(token)}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => setCaptchaToken('')}
+            />
+          </div>
+
+          {!captchaToken && (
+            <p
+              role="status"
+              style={{
+                color: '#b45309',
+                fontSize: 13,
+                textAlign: 'center',
+              }}
+            >
+              اکاؤنٹ بنانے سے پہلے سیکیورٹی چیک مکمل کریں۔
+            </p>
+          )}
+
+          <button
+            className="primary"
+            type="submit"
+            disabled={!captchaToken}
+            style={{ width: '100%', padding: 14 }}
+          >
+            اکاؤنٹ بنائیں
+          </button>
+        </form>
+
+        <p style={{ marginTop: 18 }}>
+          پہلے سے اکاؤنٹ ہے؟{' '}
+          <Link
+            href="/login"
+            style={{ color: 'var(--green)', fontWeight: 700 }}
+          >
+            لاگ اِن کریں
+          </Link>
+        </p>
+      </section>
+    </main>
   );
 }
