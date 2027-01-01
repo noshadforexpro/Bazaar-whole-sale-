@@ -445,17 +445,24 @@ export async function reviewSellerAction(formData: FormData) {
 
   go('/admin', 'message', 'سیلر کی درخواست پر کارروائی مکمل ہوگئی ہے۔');
 }
+
 export async function resetPasswordAction(formData: FormData) {
   const email = field(formData, 'email').toLowerCase();
+  const captchaToken = field(formData, 'cf-turnstile-response');
 
   if (!email) {
     go('/forgot-password', 'error', 'براہ کرم اپنی ای میل درج کریں۔');
+  }
+
+  if (!captchaToken) {
+    go('/forgot-password', 'error', 'براہ کرم سیکیورٹی چیک مکمل کریں۔');
   }
 
   const supabase = await createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${process.env.APP_URL}/auth/callback?next=/reset-password`,
+    captchaToken,
   });
 
   if (error) {
@@ -468,6 +475,7 @@ export async function resetPasswordAction(formData: FormData) {
     'پاس ورڈ تبدیل کرنے کا لنک آپ کی ای میل پر بھیج دیا گیا ہے۔'
   );
 }
+
 
 export async function updatePasswordAction(formData: FormData) {
   const password = String(formData.get('password') ?? '');
