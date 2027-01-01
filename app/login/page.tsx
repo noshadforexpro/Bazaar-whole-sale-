@@ -1,5 +1,6 @@
+
 import Link from 'next/link';
-import LoginForm from './login-form';
+import { signInAction } from '@/app/auth/actions';
 
 export default async function LoginPage({
   searchParams,
@@ -49,7 +50,46 @@ export default async function LoginPage({
           </p>
         )}
 
-        <LoginForm />
+        <form action={signInAction} style={{ display: 'grid', gap: 14 }}>
+          <label>
+            ای میل
+            <input
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              dir="ltr"
+            />
+          </label>
+
+          <label>
+            پاس ورڈ
+            <input
+              name="password"
+              type="password"
+              required
+              autoComplete="current-password"
+              dir="ltr"
+            />
+          </label>
+
+          <div style={{ textAlign: 'right' }}>
+            <Link
+              href="/forgot-password"
+              style={{ color: 'var(--green)', fontWeight: 700 }}
+            >
+              پاس ورڈ بھول گئے؟
+            </Link>
+          </div>
+
+          <button
+            className="primary"
+            type="submit"
+            style={{ width: '100%', padding: 14 }}
+          >
+            لاگ اِن
+          </button>
+        </form>
 
         <p style={{ marginTop: 18 }}>
           نئے صارف ہیں؟
