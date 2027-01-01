@@ -48,12 +48,11 @@ export default async function LoginPage({
             {error}
           </p>
         )}
-
-        <LoginForm />
+        <LoginForm searchParams={searchParams} />
 
         <p style={{ marginTop: 18 }}>
           نئے صارف ہیں؟
-          {' '}
+             {' '}
           <Link
             href="/signup"
             style={{ color: 'var(--green)', fontWeight: 700 }}
