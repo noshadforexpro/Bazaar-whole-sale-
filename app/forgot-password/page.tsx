@@ -1,5 +1,6 @@
+
 import Link from 'next/link';
-import { resetPasswordAction } from '@/app/auth/actions';
+import ForgotPasswordForm from './forgot-password-form';
 
 export default async function ForgotPasswordPage({
   searchParams,
@@ -17,20 +18,15 @@ export default async function ForgotPasswordPage({
         padding: 26
       }}>
         <h1>پاس ورڈ بھول گئے؟</h1>
-        <p>اپنی ای میل درج کریں۔ ہم آپ کو پاس ورڈ تبدیل کرنے کا لنک بھیجیں گے۔</p>
+
+        <p>
+          اپنی ای میل درج کریں۔ ہم آپ کو پاس ورڈ تبدیل کرنے کا لنک بھیجیں گے۔
+        </p>
 
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
 
-        <form action={resetPasswordAction} style={{ display: 'grid', gap: 14 }}>
-          <label>
-            ای میل
-            <input name="email" type="email" required dir="ltr" />
-          </label>
-          <button className="primary" type="submit">
-            Reset Link بھیجیں
-          </button>
-        </form>
+        <ForgotPasswordForm />
 
         <p style={{ marginTop: 18 }}>
           <Link href="/login">واپس لاگ اِن پر جائیں</Link>
